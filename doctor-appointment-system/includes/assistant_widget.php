@@ -21,6 +21,7 @@ function edoc_assistant_widget()
         $min = 'Minimise';
         $typing = 'Writing…';
         $error = 'The assistant is unavailable. Use the menus to continue.';
+        $waking = 'The assistant may be waking from idle sleep. Wait up to a minute, then try once.';
         $copy = 'Copy';
         $intro = 'Suggested questions';
         $chips = array(
@@ -39,6 +40,7 @@ function edoc_assistant_widget()
         $min = 'تصغير';
         $typing = 'يكتب…';
         $error = 'المساعد غير متاح حالياً. يمكنك المتابعة من القوائم.';
+        $waking = 'قد يكون المساعد في وضع الإسبات. انتظر حتى دقيقة ثم أعد المحاولة مرة واحدة.';
         $copy = 'نسخ';
         $intro = 'أسئلة مقترحة';
         $chips = array(
@@ -49,7 +51,7 @@ function edoc_assistant_widget()
         );
     }
     $examples = isset($chips[$role]) ? $chips[$role] : $chips['guest'];
-    echo '<div id="edoc-assistant" data-endpoint="' . edoc_h($prefix) . 'assistant-chat.php" data-csrf="' . edoc_h(edoc_csrf_token()) . '" data-welcome="' . edoc_h($welcome) . '" data-error="' . edoc_h($error) . '" data-copy="' . edoc_h($copy) . '" data-intro="' . edoc_h($intro) . '">';
+    echo '<div id="edoc-assistant" data-endpoint="' . edoc_h($prefix) . 'assistant-chat.php" data-csrf="' . edoc_h(edoc_csrf_token()) . '" data-welcome="' . edoc_h($welcome) . '" data-error="' . edoc_h($error) . '" data-waking="' . edoc_h($waking) . '" data-copy="' . edoc_h($copy) . '" data-intro="' . edoc_h($intro) . '">';
     echo '<button type="button" class="edoc-assist-btn" aria-label="' . edoc_h($open) . '"><span class="edoc-assist-fab-dot"></span>' . edoc_h($open) . '</button>';
     echo '<div class="edoc-assist-panel" role="dialog" aria-label="' . edoc_h($open) . '">';
     echo '<div class="edoc-assist-head"><div><strong>' . edoc_h($open) . '</strong><span class="edoc-assist-sub">' . edoc_h($lang === 'en' ? 'Platform guide' : 'دليل استخدام المنصة') . '</span></div><span class="edoc-assist-tools">';

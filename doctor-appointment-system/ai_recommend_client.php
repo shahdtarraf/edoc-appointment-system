@@ -14,21 +14,51 @@ function edoc_ai_service_url()
 
 function edoc_ai_timeout_seconds()
 {
+    $fallback = 90;
     if (!function_exists('edoc_env')) {
-        return 6;
+        return $fallback;
     }
     $value = edoc_env('AI_SERVICE_TIMEOUT');
     if ($value === false || $value === '') {
-        return 6;
+        return $fallback;
     }
     $seconds = (int) $value;
-    if ($seconds < 1) {
-        return 6;
+    if ($seconds < 15) {
+        return 15;
     }
-    if ($seconds > 20) {
-        return 20;
+    if ($seconds > 120) {
+        return 120;
     }
     return $seconds;
+}
+
+function edoc_ai_classify_http_failure($errno, $http)
+{
+    if ((int) $errno === 28) {
+        return 'timeout';
+    }
+    $code = (int) $http;
+    if ($code === 401 || $code === 403) {
+        return 'unauthorized';
+    }
+    if ($code === 429) {
+        return 'rate_limited';
+    }
+    if ($code === 502 || $code === 503 || $code === 504) {
+        return 'unavailable';
+    }
+    return 'unreachable';
+}
+
+function edoc_ai_user_notice($transport)
+{
+    if ($transport === 'timeout' || $transport === 'unavailable') {
+        return function_exists('edoc_t') ? edoc_t('ai_waking') : 'The AI service is waking up. Wait up to a minute and try once more.';
+    }
+    if ($transport === 'unauthorized') {
+        return function_exists('edoc_t') ? edoc_t('service_unavailable') : 'The helper is unavailable.';
+    }
+    return function_exists('edoc_t') ? edoc_t('service_unavailable') : 'The helper is unavailable.';
 }
 
 function edoc_ai_service_token()
@@ -98,7 +128,7 @@ function edoc_ai_recommend($text)
             error_log('AI recommend transport failed');
             return array(
                 'ok' => false,
-                'transport' => 'unreachable',
+                'transport' => edoc_ai_classify_http_failure($errno, $http),
                 'payload' => null,
             );
         }
@@ -107,7 +137,7 @@ function edoc_ai_recommend($text)
             error_log('AI recommend response invalid');
             return array(
                 'ok' => false,
-                'transport' => 'bad_response',
+                'transport' => edoc_ai_classify_http_failure(0, $http),
                 'payload' => null,
             );
         }

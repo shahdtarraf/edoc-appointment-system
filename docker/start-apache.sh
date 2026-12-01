@@ -15,6 +15,9 @@ sed -i "s/^Listen .*/Listen 0.0.0.0:${PORT}/" /etc/apache2/ports.conf
 sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-enabled/000-default.conf 2>/dev/null || true
 
+printf '%s\n' 'Timeout 130' > /etc/apache2/conf-available/edoc-timeout.conf
+a2enconf edoc-timeout >/dev/null
+
 # Apache workers often do not inherit container env vars. Pass them explicitly
 # and also write a PHP array outside the web root for connection.php.
 : > /etc/apache2/conf-available/edoc-passenv.conf
@@ -62,6 +65,10 @@ if [ -f "$ca_path" ]; then
     if id www-data >/dev/null 2>&1; then
         chown root:www-data "$ca_path"
     fi
+fi
+
+if [ "${STAGING_SEED_ON_EMPTY:-0}" = "1" ]; then
+    php /usr/local/bin/edoc-staging-seed.php || echo "edoc staging seed skipped or failed"
 fi
 
 exec apache2-foreground

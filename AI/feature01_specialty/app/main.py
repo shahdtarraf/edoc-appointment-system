@@ -4,6 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import model
@@ -39,9 +40,8 @@ app.add_middleware(RecommendGuardMiddleware)
 @app.get("/health")
 def health():
     payload = model.health_payload()
-    if not payload["ok"]:
-        return payload
-    return payload
+    code = 200 if payload.get("ok") else 503
+    return JSONResponse(content=payload, status_code=code)
 
 
 @app.post("/recommend")

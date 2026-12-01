@@ -15,7 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $submittedText = isset($_POST['symptom_text']) ? trim((string) $_POST['symptom_text']) : '';
         $call = edoc_ai_recommend($submittedText);
         if ($call['ok'] !== true) {
-            $error = edoc_t('service_unavailable');
+            $kind = isset($call['transport']) ? (string) $call['transport'] : 'unreachable';
+            $error = function_exists('edoc_ai_user_notice') ? edoc_ai_user_notice($kind) : edoc_t('service_unavailable');
         } else {
             $resultPayload = $call['payload'];
         }
@@ -28,6 +29,7 @@ echo '<form method="post" action="specialty-assist.php">';
 echo edoc_csrf_field();
 echo '<label class="edoc-label" for="symptom_text">' . edoc_h(edoc_t('assist_hint')) . '</label>';
 echo '<textarea id="symptom_text" name="symptom_text" class="edoc-field" maxlength="1500" placeholder="' . edoc_h(edoc_t('assist_placeholder')) . '">' . edoc_h($submittedText) . '</textarea>';
+echo '<p class="edoc-muted">' . edoc_h(edoc_t('ai_waking_hint')) . '</p>';
 echo '<p><button class="edoc-btn edoc-btn-primary" type="submit">' . edoc_h(edoc_t('assist_submit')) . '</button> ';
 echo '<a class="edoc-btn edoc-btn-soft" href="specialties.php">' . edoc_h(edoc_t('assist_manual')) . '</a></p>';
 echo '</form>';

@@ -20,6 +20,7 @@ function edoc_public_nav()
     $p = edoc_prefix();
     echo '<header class="edoc-container edoc-public-nav">';
     echo '<a class="edoc-brand" href="' . $p . 'index.php">' . edoc_h(edoc_t('brand')) . '<span>' . edoc_h(edoc_t('tagline')) . '</span></a>';
+    echo '<span class="edoc-badge edoc-badge-demo">Demo</span>';
     echo '<input type="checkbox" id="edoc-pub-nav" class="edoc-nav-check">';
     echo '<label class="edoc-public-toggle" for="edoc-pub-nav">' . edoc_h(edoc_t('menu')) . '</label>';
     echo '<nav class="edoc-nav-links" id="edoc-public-links">';

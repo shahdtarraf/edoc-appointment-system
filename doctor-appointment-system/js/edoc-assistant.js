@@ -15,6 +15,7 @@
   var sendBtn = form.querySelector("button[type='submit']");
   var welcome = root.getAttribute("data-welcome") || "";
   var errMsg = root.getAttribute("data-error") || "";
+  var wakingMsg = root.getAttribute("data-waking") || errMsg;
   var copyLbl = root.getAttribute("data-copy") || "Copy";
   var history = [];
   var busy = false;
@@ -154,13 +155,26 @@
     busy = true;
     sendBtn.disabled = true;
     typing.style.display = "block";
-    fetch(endpoint, {
+    var originalTyping = typing.textContent;
+    var wakeTimer = setTimeout(function () {
+      typing.textContent = wakingMsg;
+    }, 8000);
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var abortTimer = setTimeout(function () {
+      if (ctrl) ctrl.abort();
+    }, 95000);
+    var opts = {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: msg, csrf_token: csrf, history: history.slice(0, -1) })
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    fetch(endpoint, opts).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
+        clearTimeout(wakeTimer);
+        clearTimeout(abortTimer);
+        typing.textContent = originalTyping;
         typing.style.display = "none";
         busy = false;
         sendBtn.disabled = false;
@@ -172,10 +186,13 @@
         if (history.length > 8) history = history.slice(-8);
       })
       .catch(function () {
+        clearTimeout(wakeTimer);
+        clearTimeout(abortTimer);
+        typing.textContent = originalTyping;
         typing.style.display = "none";
         busy = false;
         sendBtn.disabled = false;
-        add("bot", errMsg);
+        add("bot", wakingMsg);
       });
   });
 })();

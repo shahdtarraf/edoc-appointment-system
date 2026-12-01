@@ -51,7 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ask_spec'])) {
         if ($call['ok'] === true) {
             $suggest = $call['payload'];
         } else {
-            $notice = edoc_t('service_unavailable');
+            $kind = isset($call['transport']) ? (string) $call['transport'] : 'unreachable';
+            $notice = function_exists('edoc_ai_user_notice') ? edoc_ai_user_notice($kind) : edoc_t('service_unavailable');
         }
     }
     $step = 1;
@@ -77,6 +78,7 @@ if ($step === 1) {
     echo '<form method="post" action="book.php?step=1">';
     echo edoc_csrf_field();
     echo '<textarea class="edoc-field" name="symptom_text" maxlength="1500" placeholder="' . edoc_h(edoc_t('assist_placeholder')) . '"></textarea>';
+    echo '<p class="edoc-muted">' . edoc_h(edoc_t('ai_waking_hint')) . '</p>';
     echo '<p><button class="edoc-btn edoc-btn-soft" type="submit" name="ask_spec" value="1">' . edoc_h(edoc_t('assist_submit')) . '</button></p>';
     echo '</form>';
     if (is_array($suggest)) {

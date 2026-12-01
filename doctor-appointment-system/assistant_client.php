@@ -97,7 +97,21 @@ function edoc_assistant_chat($message, $role, $lang, $history = array())
         'Content-Type: application/json; charset=utf-8',
         'X-Assistant-Token: ' . $token,
     );
-    $timeout = 8;
+    $timeout = 90;
+    if (function_exists('edoc_ai_timeout_seconds')) {
+        $timeout = edoc_ai_timeout_seconds();
+    } elseif (function_exists('edoc_env')) {
+        $rawTimeout = edoc_env('AI_SERVICE_TIMEOUT');
+        if ($rawTimeout !== false && $rawTimeout !== '') {
+            $timeout = (int) $rawTimeout;
+            if ($timeout < 15) {
+                $timeout = 15;
+            }
+            if ($timeout > 120) {
+                $timeout = 120;
+            }
+        }
+    }
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_POST, true);
@@ -105,13 +119,20 @@ function edoc_assistant_chat($message, $role, $lang, $history = array())
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
         $raw = curl_exec($ch);
+        $errno = curl_errno($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         if ($raw === false || $code < 200 || $code >= 300) {
             error_log('Assistant transport failed');
-            return array('ok' => false, 'transport' => 'http', 'payload' => null);
+            $kind = 'http';
+            if (function_exists('edoc_ai_classify_http_failure')) {
+                $kind = edoc_ai_classify_http_failure($errno, $code);
+            } elseif ($errno === 28) {
+                $kind = 'timeout';
+            }
+            return array('ok' => false, 'transport' => $kind, 'payload' => null);
         }
         $decoded = json_decode($raw, true);
         if (!is_array($decoded) || empty($decoded['answer'])) {

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/layout.php';
 edoc_bootstrap(false);
 require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/ai_recommend_client.php';
 require_once __DIR__ . '/assistant_client.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -44,10 +45,15 @@ $history = isset($data['history']) ? $data['history'] : array();
 $result = edoc_assistant_chat($message, $role, $lang, $history);
 if ($result['ok'] !== true) {
     http_response_code(503);
-    $msg = edoc_lang() === 'en'
-        ? 'The assistant is unavailable. You can still use the menus to book and log in.'
-        : 'المساعد غير متاح حالياً. يمكنك متابعة التصفح والحجز من القوائم.';
-    echo json_encode(array('ok' => false, 'answer' => $msg));
+    $kind = isset($result['transport']) ? (string) $result['transport'] : 'http';
+    if (function_exists('edoc_ai_user_notice')) {
+        $msg = edoc_ai_user_notice($kind);
+    } else {
+        $msg = edoc_lang() === 'en'
+            ? 'The assistant is unavailable. You can still use the menus to book and log in.'
+            : 'المساعد غير متاح حالياً. يمكنك متابعة التصفح والحجز من القوائم.';
+    }
+    echo json_encode(array('ok' => false, 'answer' => $msg, 'transport' => $kind));
     exit;
 }
 $payload = $result['payload'];

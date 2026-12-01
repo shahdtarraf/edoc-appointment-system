@@ -1,19 +1,13 @@
-# Blueprint for a future Render Staging environment.
+# Blueprint for Render Free Staging.
 # Does not create resources until applied in the Render dashboard.
-# Do not put secrets here. Use sync: false and the dashboard.
+# Do not put secret values here.
 #
-# Feature 03 (no-show) is intentionally omitted: CC BY-NC-SA 4.0,
-# commercial_use_approved=false, Demo research only — not a public service.
-# Do not add a noshow web service. Do not set NOSHOW_URL or NOSHOW_TOKEN
-# on edoc-web-staging. PHP must run with Feature 01 and Feature 02 only.
+# Feature 03 (no-show) is omitted on purpose. Do not add a noshow service.
+# Do not set NOSHOW_URL or NOSHOW_TOKEN on edoc-web-staging.
 #
-# Set AI_SERVICE_URL and ASSISTANT_URL to the public HTTPS origins of the
-# sibling Render services (no trailing slash). Never use localhost between
-# Render services.
-#
-# MySQL/MariaDB is not provisioned by this file. Use a separate Staging
-# database (external managed MySQL/MariaDB). Never point these services
-# at the production Aiven database.
+# MySQL is not provisioned here. Use a free MySQL-compatible Staging
+# database (preferred: TiDB Cloud Starter with spending limit 0).
+# Never point these services at the production Aiven database.
 
 services:
   - type: web
@@ -43,14 +37,30 @@ services:
       - key: SESSION_COOKIE_SECURE
         value: "1"
       - key: AI_SERVICE_URL
-        sync: false
+        fromService:
+          name: edoc-specialty-staging
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: AI_SERVICE_TIMEOUT
-        value: "6"
+        value: "90"
       - key: AI_SERVICE_TOKEN
-        sync: false
+        fromService:
+          name: edoc-specialty-staging
+          type: web
+          envVarKey: AI_SERVICE_TOKEN
       - key: ASSISTANT_URL
-        sync: false
+        fromService:
+          name: edoc-assistant-staging
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: ASSISTANT_TOKEN
+        fromService:
+          name: edoc-assistant-staging
+          type: web
+          envVarKey: ASSISTANT_SERVICE_TOKEN
+      - key: STAGING_SEED_ON_EMPTY
+        value: "1"
+      - key: STAGING_DEMO_PASSWORD
         sync: false
 
   - type: web
@@ -65,8 +75,18 @@ services:
     envVars:
       - key: PORT
         value: "10000"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
       - key: AI_SERVICE_TOKEN
-        sync: false
+        generateValue: true
 
   - type: web
     name: edoc-assistant-staging
@@ -80,5 +100,13 @@ services:
     envVars:
       - key: PORT
         value: "10000"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
       - key: ASSISTANT_SERVICE_TOKEN
-        sync: false
+        generateValue: true

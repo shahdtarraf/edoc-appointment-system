@@ -14,6 +14,8 @@ render.yaml
 DEPLOY.md
 README.md
 **/*.sql
+!database/staging_schema_only.sql
+!database/staging_specialties.sql
 doctor-appointment-system/tests/
 doctor-appointment-system/Dockerfile
 doctor-appointment-system/docker-compose.yml

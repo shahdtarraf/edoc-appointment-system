@@ -24,6 +24,15 @@ html, body { margin: 0; padding: 0; }
 html { font-size: 17px; }
 html[dir="rtl"] body { font-family: var(--edoc-font-ar); }
 html[dir="ltr"] body { font-family: var(--edoc-font); }
+.edoc-demo-banner {
+  background: #f7f1e4;
+  border: 1px solid #e4d7bf;
+  color: #5c4a2a;
+  padding: 10px 14px;
+  border-radius: 12px;
+  margin: 12px 0 16px;
+  font-size: 0.95rem;
+}
 body.edoc-body {
   background: var(--edoc-bg);
   color: var(--edoc-text);

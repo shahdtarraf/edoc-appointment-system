@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .expand import expand_dialect, resolve_context, split_parts
@@ -135,15 +136,18 @@ def answer_question(
 
 @app.get("/health")
 def health():
-    return {
-        "ok": True,
+    ready = len(_docs) > 0
+    payload = {
+        "ok": ready,
         "service": "edoc-assistant",
         "documents": len(_docs),
+        "knowledge_loaded": ready,
         "llm_configured": bool(
             (__import__("os").environ.get("ASSISTANT_LLM_URL") or "").strip()
             and (__import__("os").environ.get("ASSISTANT_LLM_TOKEN") or "").strip()
         ),
     }
+    return JSONResponse(content=payload, status_code=200 if ready else 503)
 
 
 @app.post("/chat", response_model=ChatOut)

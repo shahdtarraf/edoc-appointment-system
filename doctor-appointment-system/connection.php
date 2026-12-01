@@ -71,7 +71,7 @@ $demoDbName = 'SQL_Database_edoc_demo';
 $demoDbUser = 'edoc_demo';
 $hostLower = strtolower((string) $servername);
 $demoAllowedHosts = array('127.0.0.1', 'localhost', 'demo-db', 'edoc-demo-db');
-$hostedDbMarkers = array('aiven', 'amazonaws', 'rds.', 'azure', 'cloud.google', 'digitalocean', 'railway', 'clever-cloud');
+$hostedDbMarkers = array('aiven', 'amazonaws', 'rds.', 'azure', 'cloud.google', 'digitalocean', 'railway', 'clever-cloud', 'tidbcloud', 'pingcap');
 $looksHosted = false;
 foreach ($hostedDbMarkers as $marker) {
     if (strpos($hostLower, $marker) !== false) {

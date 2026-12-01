@@ -12,6 +12,7 @@ RUN apt-get update \
         'session.cookie_samesite = Lax' \
         'session.cookie_secure = 1' \
         'output_buffering = 4096' \
+        'max_execution_time = 120' \
         'display_errors = Off' \
         'log_errors = On' \
         'expose_php = Off' \
@@ -29,7 +30,10 @@ RUN apt-get update \
 
 COPY docker/start-apache.sh /usr/local/bin/start-apache.sh
 COPY docker/edoc-bootstrap-admin.php /usr/local/bin/edoc-bootstrap-admin.php
-RUN chmod +x /usr/local/bin/start-apache.sh && chmod 0755 /usr/local/bin/edoc-bootstrap-admin.php
+COPY docker/edoc-staging-seed.php /usr/local/bin/edoc-staging-seed.php
+COPY database/staging_schema_only.sql /opt/edoc-sql/staging_schema_only.sql
+COPY database/staging_specialties.sql /opt/edoc-sql/staging_specialties.sql
+RUN chmod +x /usr/local/bin/start-apache.sh && chmod 0755 /usr/local/bin/edoc-bootstrap-admin.php /usr/local/bin/edoc-staging-seed.php
 
 COPY doctor-appointment-system/ /var/www/html/
 
