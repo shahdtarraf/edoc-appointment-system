@@ -127,7 +127,6 @@ return array(
     'service_unavailable' => 'The helper is unavailable. Use manual selection.',
     'ai_waking' => 'The AI service is waking from a free-plan idle sleep. Wait up to a minute, then try once more.',
     'ai_waking_hint' => 'After idle sleep the first reply can take up to a minute. Do not keep resubmitting.',
-    'demo_banner' => 'Educational demo with synthetic data. This is not a real medical service and it does not hold real patient records.',
     'ai_board_title' => 'AI features',
     'ai_live' => 'Available',
     'ai_wip' => 'Not enabled',

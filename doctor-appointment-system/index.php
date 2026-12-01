@@ -27,7 +27,6 @@ $img = edoc_prefix() . 'img/brand/hero-clinic.jpg';
 edoc_head(edoc_t('brand'));
 edoc_public_nav();
 echo '<div class="edoc-container">';
-echo '<p class="edoc-demo-banner">' . edoc_h(edoc_t('demo_banner')) . '</p>';
 echo '<section class="edoc-hero-photo" style="background-image:url(\'' . edoc_h($img) . '\')">';
 echo '<div class="edoc-hero-photo-inner">';
 echo '<h1>' . edoc_h(edoc_t('hero_title')) . '</h1>';
