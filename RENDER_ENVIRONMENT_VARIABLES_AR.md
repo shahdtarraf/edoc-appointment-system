@@ -1,39 +1,85 @@
-# متغيرات بيئة Render Staging — eDoc
+# مصفوفة Environment Variables — نشر يدوي على Render Free
 
-لا تضع القيم السرية في Git أو في هذا الملف. أدخل الأسرار في لوحة Render فقط.
+لا تكتبي أسراراً في Git. انسخي القيم في Render → Environment لكل خدمة.
 
-بعد تطبيق الـ Blueprint تُنسخ روابط HTTPS العامة تلقائياً عبر `fromService` إن نجح المزامنة. إن فشل النسخ، الصقي أصل HTTPS الظاهر في اللوحة (بدون شرطة مائلة أخيرة) يدوياً.
+`PORT` يضبطه Render تلقائياً لخدمات Docker. **لا تدخلينه**. الكود يقرأ `os.environ["PORT"]` / `PORT` في Apache.
 
-| المتغير | الخدمة | سري؟ | مصدر القيمة | يجب أن يطابق |
-|---|---|---|---|---|
-| `PORT` | الثلاث خدمات | لا | Render، القيمة في Blueprint `10000` | يستمع الحاوية إلى `0.0.0.0:$PORT` |
-| `DB_HOST` | `edoc-web-staging` | نعم نسبياً | لوحة TiDB Cloud Starter (أو مزود MySQL مجاني آخر) | ليس localhost وليس Aiven الإنتاج |
-| `DB_PORT` | `edoc-web-staging` | لا | غالباً `4000` لـ TiDB أو `3306` لـ MySQL | — |
-| `DB_NAME` | `edoc-web-staging` | لا | اسم قاعدة Staging الجديدة | ليست `SQL_Database_edoc_demo` |
-| `DB_USER` | `edoc-web-staging` | نعم نسبياً | مستخدم Staging | ليس `edoc_demo` |
-| `DB_PASSWORD` | `edoc-web-staging` | نعم | مزود القاعدة | — |
-| `DB_SSL` | `edoc-web-staging` | لا | `true` | TLS للاتصال البعيد |
-| `SESSION_COOKIE_SECURE` | `edoc-web-staging` | لا | `1` | HTTPS فقط |
-| `AI_SERVICE_URL` | `edoc-web-staging` | لا | `RENDER_EXTERNAL_URL` لـ `edoc-specialty-staging` | أصل HTTPS العام لـ F01 |
-| `AI_SERVICE_TIMEOUT` | `edoc-web-staging` | لا | `90` (بين 15 و 120) | مهلة الإيقاظ من الإسبات |
-| `AI_SERVICE_TOKEN` | `edoc-web-staging` و`edoc-specialty-staging` | نعم | `generateValue` على F01 ثم نسخ إلى PHP | **نفس القيمة في الخدمتين** |
-| `ASSISTANT_URL` | `edoc-web-staging` | لا | `RENDER_EXTERNAL_URL` لـ `edoc-assistant-staging` | أصل HTTPS العام لـ F02 |
-| `ASSISTANT_TOKEN` | `edoc-web-staging` | نعم | يُنسخ من `ASSISTANT_SERVICE_TOKEN` | يساوي توكن F02 |
-| `ASSISTANT_SERVICE_TOKEN` | `edoc-assistant-staging` | نعم | `generateValue` | يساوي `ASSISTANT_TOKEN` |
-| `WEB_CONCURRENCY` | F01 و F02 | لا | `1` | عامل واحد لتوفير الذاكرة |
-| `OMP_NUM_THREADS` | F01 و F02 | لا | `1` | — |
-| `OPENBLAS_NUM_THREADS` | F01 و F02 | لا | `1` | — |
-| `MKL_NUM_THREADS` | F01 و F02 | لا | `1` | — |
-| `NUMEXPR_NUM_THREADS` | F01 | لا | `1` | — |
-| `STAGING_SEED_ON_EMPTY` | `edoc-web-staging` | لا | `1` | يزرع البيانات فقط إذا كانت `webuser` فارغة |
-| `STAGING_DEMO_PASSWORD` | `edoc-web-staging` | نعم | لوحة Render، ≥ 12 حرفاً | تُهشَّر عند أول إقلاع فارغ. لا تُحفظ في Git |
+`RENDER_EXTERNAL_URL` يوفّره Render بعد Live. تستخدمينه **نسخاً يدوياً** إلى PHP كقيمة `AI_SERVICE_URL` و`ASSISTANT_URL` (بدون `/` أخيرة). PHP لا يقرأ `RENDER_EXTERNAL_URL` مباشرة.
 
-حسابات البذر الاصطناعية (البريد في الدليل، كلمة المرور فقط في Render):
+لا توجد متغيرات صوتية في هذا النطاق.
 
-- `admin@edoc-demo.example`
-- `doctor.gp@edoc-demo.example`
-- `doctor.cardio@edoc-demo.example`
-- `doctor.derm@edoc-demo.example`
-- `patient@edoc-demo.example`
+## Feature 02 — `edoc-assistant-staging`
 
-لا تضبط `NOSHOW_URL` ولا `NOSHOW_TOKEN` ولا أي متغير لـ Feature 03 على Render.
+| المتغير | سري؟ | إلزامي؟ | مصدر القيمة | تطابق | متى يُدخل |
+|---|---|---|---|---|---|
+| `ASSISTANT_SERVICE_TOKEN` | نعم | نعم | توليد محلي (انظر الدليل) | **نفس** `ASSISTANT_TOKEN` في PHP | قبل أول Deploy |
+| `ASSISTANT_LLM_URL` | نعم نسبياً | لا | اتركيها فارغة | — | لا تدخلينها |
+| `ASSISTANT_LLM_TOKEN` | نعم | لا | اتركيها فارغة | — | لا تدخلينها |
+| `ASSISTANT_LLM_MODEL` | لا | لا | الافتراضي `local` إن وُجدت URL | — | لا تدخلينها |
+| `WEB_CONCURRENCY` | لا | مستحسن | القيمة الثابتة `1` | — | مع الإنشاء |
+| `OMP_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `OPENBLAS_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `MKL_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `PORT` | لا | لا | Render تلقائي | — | لا تدخلين |
+
+الكود يقرأ فقط: `ASSISTANT_SERVICE_TOKEN` وثالوث LLM الاختياري. ملفات JSON تدخل الصورة من Git وليست متغيرات.
+
+إن تُرك `ASSISTANT_SERVICE_TOKEN` فارغاً، `/chat` لن يُرفض بـ 401. لذلك هو إلزامي على الإنترنت العام.
+
+## Feature 01 — `edoc-specialty-staging`
+
+| المتغير | سري؟ | إلزامي؟ | مصدر القيمة | تطابق | متى يُدخل |
+|---|---|---|---|---|---|
+| `AI_SERVICE_TOKEN` | نعم | نعم | توليد محلي مستقل عن توكن F02 | **نفس** `AI_SERVICE_TOKEN` في PHP | قبل أول Deploy |
+| `WEB_CONCURRENCY` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `OMP_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `OPENBLAS_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `MKL_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `NUMEXPR_NUM_THREADS` | لا | مستحسن | `1` | — | مع الإنشاء |
+| `PORT` | لا | لا | Render تلقائي | — | لا تدخلين |
+
+النموذج والـ Vectorizer داخل `artifacts/` في صورة Docker. ليست Environment Variables.
+
+بدون `AI_SERVICE_TOKEN` يعيد `/recommend` الحالة 503 من الوسيط.
+
+## PHP — `edoc-web-staging`
+
+| المتغير | سري؟ | إلزامي؟ | مصدر القيمة | تطابق | متى يُدخل |
+|---|---|---|---|---|---|
+| `DB_HOST` | نعم نسبياً | نعم | لوحة TiDB Public Endpoint | — | قبل Deploy PHP |
+| `DB_PORT` | لا | نعم | عادة `4000` لـ TiDB Starter | — | قبل Deploy PHP |
+| `DB_NAME` | لا | نعم | القيمة الثابتة `edoc_demo_staging` | ليست `SQL_Database_edoc` وليست `SQL_Database_edoc_demo` | قبل Deploy PHP |
+| `DB_USER` | نعم نسبياً | نعم | مستخدم التطبيق في TiDB | ليس `edoc_demo` | قبل Deploy PHP |
+| `DB_PASSWORD` | نعم | نعم | TiDB | — | قبل Deploy PHP |
+| `DB_SSL` | لا | نعم | القيمة الثابتة `true` | — | قبل Deploy PHP |
+| `DB_SSL_CA` | نعم | لا | محتوى PEM إن لزِم؛ الافتراضي جذور Debian | — | لا تحتاجينها عادة |
+| `DB_SSL_CA_FILE` | لا | لا | مسار داخل الحاوية إن استُبدل CA | — | لا تحتاجينها عادة |
+| `SESSION_COOKIE_SECURE` | لا | نعم | `1` | — | قبل Deploy PHP |
+| `AI_SERVICE_TIMEOUT` | لا | مستحسن | `90` | مهلة إيقاظ F01/F02 | قبل Deploy PHP |
+| `AI_SERVICE_TOKEN` | نعم | نعم | نفس توليد F01 | F01 `AI_SERVICE_TOKEN` | مع إنشاء PHP أو فور Live F01 |
+| `AI_SERVICE_URL` | لا | نعم للتكامل | `RENDER_EXTERNAL_URL` لـ F01 بدون `/` | أصل HTTPS العام لـ F01 | **بعد** Live F01 |
+| `ASSISTANT_TOKEN` | نعم | نعم | نفس توليد F02 | F02 `ASSISTANT_SERVICE_TOKEN` | مع إنشاء PHP أو فور Live F02 |
+| `ASSISTANT_URL` | لا | نعم للتكامل | `RENDER_EXTERNAL_URL` لـ F02 بدون `/` | أصل HTTPS العام لـ F02 | **بعد** Live F02 |
+| `STAGING_SEED_ON_EMPTY` | لا | نعم لأول بذر | `1` | — | أول إقلاع PHP |
+| `STAGING_DEMO_PASSWORD` | نعم | نعم لأول بذر | ≥ 12 حرفاً، لوحة Render فقط | تُهشَّر في القاعدة | أول إقلاع PHP |
+| `NOSHOW_URL` | نعم | **ممنوع** | لا تضعيه | — | اتركيه غائباً |
+| `NOSHOW_TOKEN` | نعم | **ممنوع** | لا تضعيه | — | اتركيه غائباً |
+| `PORT` | لا | لا | Render تلقائي | — | لا تدخلين |
+
+`start-apache.sh` يمرّر إلى Apache: `DB_*` و`AI_*` و`ASSISTANT_*` و`SESSION_COOKIE_SECURE`. لا يكتب `STAGING_DEMO_PASSWORD` في ملف الويب.
+
+## توليد التوكن محلياً (لا تلصقيه في Git)
+
+```powershell
+[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+```
+
+نفّذي الأمر مرتين: مرة لـ F01 ومرة لـ F02. لا تستخدمي القيمة نفسها للخدمتين.
+
+## ترتيب التعبئة
+
+1. ولّدي توكن F02 وادخليه في `edoc-assistant-staging` ثم انشري F02.
+2. ولّدي توكن F01 وادخليه في `edoc-specialty-staging` ثم انشري F01.
+3. انسخي رابطَي HTTPS الظاهرين بعد Live.
+4. املئي PHP: TiDB + التوكنين + `AI_SERVICE_URL` + `ASSISTANT_URL` + البذر ثم انشري PHP.
+5. إن ظهرت الروابط بعد PHP، حدّثي `AI_SERVICE_URL` / `ASSISTANT_URL` وأعيدي Deploy لـ PHP فقط.

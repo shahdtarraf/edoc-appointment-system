@@ -1,7 +1,7 @@
 FROM php:8.2-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssl libcurl4-openssl-dev \
+    && apt-get install -y --no-install-recommends ca-certificates openssl libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install mysqli pdo_mysql curl \
     && mkdir -p /var/lib/php/sessions \

@@ -63,8 +63,19 @@ if ($sslValue === false || $sslValue === '') {
 }
 
 $caFile = '';
-if (is_readable('/usr/local/etc/edoc-ca.pem')) {
-    $caFile = '/usr/local/etc/edoc-ca.pem';
+$caCandidates = array();
+$caEnvFile = edoc_env('DB_SSL_CA_FILE');
+if ($caEnvFile !== false && $caEnvFile !== '') {
+    $caCandidates[] = (string) $caEnvFile;
+}
+$caCandidates[] = '/usr/local/etc/edoc-ca.pem';
+$caCandidates[] = '/etc/ssl/certs/ca-certificates.crt';
+$caCandidates[] = '/etc/ssl/cert.pem';
+foreach ($caCandidates as $candidate) {
+    if (is_readable($candidate)) {
+        $caFile = $candidate;
+        break;
+    }
 }
 
 $demoDbName = 'SQL_Database_edoc_demo';
@@ -102,10 +113,15 @@ try {
         if ($database === false) {
             $database = null;
         } else {
-            mysqli_options($database, MYSQLI_OPT_CONNECT_TIMEOUT, 15);
+            mysqli_options($database, MYSQLI_OPT_CONNECT_TIMEOUT, 20);
+            if (defined('MYSQLI_OPT_SSL_VERIFY_SERVER_CERT')) {
+                mysqli_options($database, MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, true);
+            }
             if ($caFile !== '') {
-                $database->ssl_set(null, null, $caFile, null, null);
+                $capath = is_dir('/etc/ssl/certs') ? '/etc/ssl/certs' : null;
+                $database->ssl_set(null, null, $caFile, $capath, null);
             } else {
+                error_log('TLS requested but no CA bundle is readable');
                 $database->ssl_set(null, null, null, null, null);
             }
             $connected = @$database->real_connect(

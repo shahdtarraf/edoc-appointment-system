@@ -29,6 +29,8 @@ if (isset($database) && $database instanceof mysqli && !empty($database->connect
 }
 
 $status['ok'] = (bool) $status['database'];
-http_response_code(200);
+$status['tls_requested'] = !empty($useSsl);
+$status['ca_configured'] = ($caFile !== '');
+http_response_code($status['database'] ? 200 : 503);
 
 echo json_encode($status);

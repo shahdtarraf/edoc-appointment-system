@@ -21,7 +21,7 @@ a2enconf edoc-timeout >/dev/null
 # Apache workers often do not inherit container env vars. Pass them explicitly
 # and also write a PHP array outside the web root for connection.php.
 : > /etc/apache2/conf-available/edoc-passenv.conf
-for env_name in DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD DB_SSL DB_SSL_CA AI_SERVICE_URL AI_SERVICE_TIMEOUT AI_SERVICE_TOKEN ASSISTANT_URL ASSISTANT_TOKEN NOSHOW_URL NOSHOW_TOKEN SESSION_COOKIE_SECURE; do
+for env_name in DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD DB_SSL DB_SSL_CA DB_SSL_CA_FILE AI_SERVICE_URL AI_SERVICE_TIMEOUT AI_SERVICE_TOKEN ASSISTANT_URL ASSISTANT_TOKEN NOSHOW_URL NOSHOW_TOKEN SESSION_COOKIE_SECURE; do
     if [ -n "${!env_name:-}" ]; then
         printf 'PassEnv %s\n' "$env_name" >> /etc/apache2/conf-available/edoc-passenv.conf
     fi
@@ -29,7 +29,7 @@ done
 a2enconf edoc-passenv >/dev/null
 
 php -r '
-$keys = array("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSL", "DB_SSL_CA", "AI_SERVICE_URL", "AI_SERVICE_TIMEOUT", "AI_SERVICE_TOKEN", "ASSISTANT_URL", "ASSISTANT_TOKEN", "NOSHOW_URL", "NOSHOW_TOKEN");
+$keys = array("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSL", "DB_SSL_CA", "DB_SSL_CA_FILE", "AI_SERVICE_URL", "AI_SERVICE_TIMEOUT", "AI_SERVICE_TOKEN", "ASSISTANT_URL", "ASSISTANT_TOKEN", "NOSHOW_URL", "NOSHOW_TOKEN");
 $out = "<?php\nreturn array(\n";
 foreach ($keys as $key) {
     $value = getenv($key);
@@ -48,12 +48,23 @@ if id www-data >/dev/null 2>&1; then
 fi
 
 ca_path="/usr/local/etc/edoc-ca.pem"
+sys_ca="/etc/ssl/certs/ca-certificates.crt"
 if [ -n "${DB_SSL_CA:-}" ]; then
     printf '%s\n' "$DB_SSL_CA" > "$ca_path"
+elif [ -n "${DB_SSL_CA_FILE:-}" ] && [ -r "${DB_SSL_CA_FILE}" ]; then
+    cp "${DB_SSL_CA_FILE}" "$ca_path"
+elif [ -r "$sys_ca" ]; then
+    # TiDB Cloud Starter uses Let's Encrypt. mysqli must see the OS root store.
+    cp "$sys_ca" "$ca_path"
 elif [ -n "${DB_HOST:-}" ] && [ -n "${DB_PORT:-}" ] && [ "${DB_HOST}" != "localhost" ]; then
-    echo | openssl s_client -starttls mysql -connect "${DB_HOST}:${DB_PORT}" -showcerts 2>/dev/null \
+    echo | openssl s_client -connect "${DB_HOST}:${DB_PORT}" -servername "${DB_HOST}" -showcerts 2>/dev/null \
         | awk 'BEGIN {c=0} /BEGIN CERTIFICATE/{c++} {if(c>0) print} /END CERTIFICATE/{print ""}' \
         > "${ca_path}.chain" || true
+    if [ ! -s "${ca_path}.chain" ]; then
+        echo | openssl s_client -starttls mysql -connect "${DB_HOST}:${DB_PORT}" -showcerts 2>/dev/null \
+            | awk 'BEGIN {c=0} /BEGIN CERTIFICATE/{c++} {if(c>0) print} /END CERTIFICATE/{print ""}' \
+            > "${ca_path}.chain" || true
+    fi
     if [ -s "${ca_path}.chain" ]; then
         mv "${ca_path}.chain" "$ca_path"
     else

@@ -43,32 +43,38 @@ function edoc_seed_run_sql_file(mysqli $db, $path)
     return true;
 }
 
+function edoc_seed_email_exists(mysqli $db, $email)
+{
+    $stmt = $db->prepare('SELECT email FROM webuser WHERE email = ? LIMIT 1');
+    if ($stmt === false) {
+        return false;
+    }
+    $stmt->bind_param('s', $email);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return (bool) $row;
+}
+
 $tables = $database->query("SHOW TABLES LIKE 'webuser'");
 if ($tables === false || $tables->num_rows === 0) {
+    fwrite(STDOUT, "webuser missing; importing schema-only SQL.\n");
     if (!edoc_seed_run_sql_file($database, '/opt/edoc-sql/staging_schema_only.sql')) {
         exit(1);
     }
+} else {
+    fwrite(STDOUT, "Schema already present; not re-importing tables.\n");
 }
 
 $specCount = $database->query('SELECT COUNT(*) AS n FROM specialties');
 $nSpec = $specCount ? (int) $specCount->fetch_assoc()['n'] : 0;
 if ($nSpec === 0) {
+    fwrite(STDOUT, "specialties empty; importing specialty names.\n");
     if (!edoc_seed_run_sql_file($database, '/opt/edoc-sql/staging_specialties.sql')) {
         exit(1);
     }
-}
-
-$users = $database->query('SELECT COUNT(*) AS n FROM webuser');
-$nUsers = $users ? (int) $users->fetch_assoc()['n'] : 0;
-if ($nUsers > 0) {
-    fwrite(STDOUT, "Database already has users; seed not repeated.\n");
-    exit(0);
-}
-
-$hash = edoc_store_password($plain);
-if ($hash === false) {
-    fwrite(STDERR, "Could not hash the password.\n");
-    exit(1);
+} else {
+    fwrite(STDOUT, "Specialties already present ({$nSpec}); not re-importing names.\n");
 }
 
 $adminEmail = 'admin@edoc-demo.example';
@@ -79,50 +85,89 @@ $doctors = array(
     array('email' => 'doctor.derm@edoc-demo.example', 'name' => 'Demo Dermatology', 'spec' => 13, 'tel' => '0000000003'),
 );
 
+$needAccounts = !edoc_seed_email_exists($database, $adminEmail)
+    || !edoc_seed_email_exists($database, $patientEmail);
+foreach ($doctors as $doc) {
+    if (!edoc_seed_email_exists($database, $doc['email'])) {
+        $needAccounts = true;
+        break;
+    }
+}
+if (!$needAccounts) {
+    fwrite(STDOUT, "Demo accounts already exist; seed not repeated.\n");
+    exit(0);
+}
+
+$hash = edoc_store_password($plain);
+if ($hash === false) {
+    fwrite(STDERR, "Could not hash the password.\n");
+    exit(1);
+}
+
 $database->begin_transaction();
 
 $w = $database->prepare('INSERT INTO webuser (email, usertype, is_demo, record_source) VALUES (?, ?, 1, \'staging_seed\')');
 $a = $database->prepare('INSERT INTO admin (aemail, apassword, is_demo, record_source) VALUES (?, ?, 1, \'staging_seed\')');
-$role = 'a';
-$w->bind_param('ss', $adminEmail, $role);
-$a->bind_param('ss', $adminEmail, $hash);
-if (!$w->execute() || !$a->execute()) {
-    $database->rollback();
-    fwrite(STDERR, "Admin insert failed.\n");
-    exit(1);
+if (!edoc_seed_email_exists($database, $adminEmail)) {
+    $role = 'a';
+    $w->bind_param('ss', $adminEmail, $role);
+    $a->bind_param('ss', $adminEmail, $hash);
+    if (!$w->execute() || !$a->execute()) {
+        $database->rollback();
+        fwrite(STDERR, "Admin insert failed.\n");
+        exit(1);
+    }
 }
 
-$role = 'p';
-$w->bind_param('ss', $patientEmail, $role);
-if (!$w->execute()) {
-    $database->rollback();
-    fwrite(STDERR, "Patient webuser insert failed.\n");
-    exit(1);
+$patientId = 0;
+$pidLookup = $database->prepare('SELECT pid FROM patient WHERE pemail = ? LIMIT 1');
+$pidLookup->bind_param('s', $patientEmail);
+$pidLookup->execute();
+$pidRow = $pidLookup->get_result()->fetch_assoc();
+$pidLookup->close();
+if ($pidRow) {
+    $patientId = (int) $pidRow['pid'];
+} else {
+    $role = 'p';
+    $w->bind_param('ss', $patientEmail, $role);
+    if (!$w->execute()) {
+        $database->rollback();
+        fwrite(STDERR, "Patient webuser insert failed.\n");
+        exit(1);
+    }
+    $p = $database->prepare(
+        'INSERT INTO patient (pemail, pname, ppassword, paddress, pnic, pdob, ptel, is_demo, record_source, verification_status)
+         VALUES (?,?,?,?,?,?,?,1,\'staging_seed\',\'synthetic_unverified\')'
+    );
+    $pname = 'Demo Patient';
+    $paddr = 'Latakia demo area';
+    $pnic = 'NOT-A-NATIONAL-ID';
+    $pdob = '1990-01-15';
+    $ptel = '0000000099';
+    $p->bind_param('sssssss', $patientEmail, $pname, $hash, $paddr, $pnic, $pdob, $ptel);
+    if (!$p->execute()) {
+        $database->rollback();
+        fwrite(STDERR, "Patient insert failed.\n");
+        exit(1);
+    }
+    $patientId = (int) $database->insert_id;
 }
-$p = $database->prepare(
-    'INSERT INTO patient (pemail, pname, ppassword, paddress, pnic, pdob, ptel, is_demo, record_source, verification_status)
-     VALUES (?,?,?,?,?,?,?,1,\'staging_seed\',\'synthetic_unverified\')'
-);
-$pname = 'Demo Patient';
-$paddr = 'Latakia demo area';
-$pnic = 'NOT-A-NATIONAL-ID';
-$pdob = '1990-01-15';
-$ptel = '0000000099';
-$p->bind_param('sssssss', $patientEmail, $pname, $hash, $paddr, $pnic, $pdob, $ptel);
-if (!$p->execute()) {
-    $database->rollback();
-    fwrite(STDERR, "Patient insert failed.\n");
-    exit(1);
-}
-$patientId = (int) $database->insert_id;
 
 $d = $database->prepare(
     'INSERT INTO doctor (docemail, docname, docpassword, docnic, doctel, specialties, is_demo, record_source, verification_status)
      VALUES (?,?,?,?,?,?,1,\'staging_seed\',\'synthetic_unverified\')'
 );
+$docLookup = $database->prepare('SELECT docid FROM doctor WHERE docemail = ? LIMIT 1');
 $docIds = array();
 $role = 'd';
 foreach ($doctors as $doc) {
+    $docLookup->bind_param('s', $doc['email']);
+    $docLookup->execute();
+    $existingDoc = $docLookup->get_result()->fetch_assoc();
+    if ($existingDoc) {
+        $docIds[] = (int) $existingDoc['docid'];
+        continue;
+    }
     $w->bind_param('ss', $doc['email'], $role);
     $nic = 'NOT-A-NATIONAL-ID';
     $d->bind_param('sssssi', $doc['email'], $doc['name'], $hash, $nic, $doc['tel'], $doc['spec']);
@@ -138,15 +183,21 @@ $sch = $database->prepare(
     'INSERT INTO schedule (docid, title, scheduledate, scheduletime, nop, is_demo, record_source, verification_status)
      VALUES (?,?,?,?,?,1,\'staging_seed\',\'synthetic_unverified\')'
 );
+$schCount = $database->prepare('SELECT COUNT(*) AS n FROM schedule WHERE docid = ?');
 $times = array('10:00:00', '11:00:00');
-$daysAdded = 0;
-$cursor = new DateTime('tomorrow');
-$firstFutureId = 0;
-while ($daysAdded < 5) {
-    $dow = (int) $cursor->format('N');
-    if ($dow <= 5) {
-        foreach ($docIds as $docid) {
-            $docidStr = (string) $docid;
+foreach ($docIds as $docid) {
+    $docidStr = (string) $docid;
+    $schCount->bind_param('s', $docidStr);
+    $schCount->execute();
+    $have = $schCount->get_result()->fetch_assoc();
+    if ($have && (int) $have['n'] > 0) {
+        continue;
+    }
+    $daysAdded = 0;
+    $cursor = new DateTime('tomorrow');
+    while ($daysAdded < 5) {
+        $dow = (int) $cursor->format('N');
+        if ($dow <= 5) {
             $date = $cursor->format('Y-m-d');
             foreach ($times as $time) {
                 $title = 'Demo session';
@@ -157,39 +208,42 @@ while ($daysAdded < 5) {
                     fwrite(STDERR, "Schedule insert failed.\n");
                     exit(1);
                 }
-                if ($firstFutureId === 0 && $docid === $docIds[0] && $time === '10:00:00') {
-                    $firstFutureId = (int) $database->insert_id;
-                }
             }
+            $daysAdded++;
         }
-        $daysAdded++;
+        $cursor->modify('+1 day');
     }
-    $cursor->modify('+1 day');
 }
 
-$past = (new DateTime('-7 days'))->format('Y-m-d');
-$pastDoc = (string) $docIds[0];
-$title = 'Past demo session';
-$time = '09:00:00';
-$nop = 2;
-$sch->bind_param('ssssi', $pastDoc, $title, $past, $time, $nop);
-if (!$sch->execute()) {
-    $database->rollback();
-    fwrite(STDERR, "Past schedule insert failed.\n");
-    exit(1);
-}
-$pastSid = (int) $database->insert_id;
-
-$ap = $database->prepare(
-    'INSERT INTO appointment (pid, apponum, scheduleid, appodate, cancelled_at, is_demo, record_source, verification_status)
-     VALUES (?,?,?,?,NULL,1,\'staging_seed\',\'synthetic_unverified\')'
-);
-$apponum = 1;
-$ap->bind_param('iiis', $patientId, $apponum, $pastSid, $past);
-if (!$ap->execute()) {
-    $database->rollback();
-    fwrite(STDERR, "Past appointment insert failed.\n");
-    exit(1);
+$pastCount = $database->prepare('SELECT COUNT(*) AS n FROM appointment WHERE pid = ?');
+$pastCount->bind_param('i', $patientId);
+$pastCount->execute();
+$haveAppt = $pastCount->get_result()->fetch_assoc();
+$pastCount->close();
+if (!$haveAppt || (int) $haveAppt['n'] === 0) {
+    $past = (new DateTime('-7 days'))->format('Y-m-d');
+    $pastDoc = (string) $docIds[0];
+    $title = 'Past demo session';
+    $time = '09:00:00';
+    $nop = 2;
+    $sch->bind_param('ssssi', $pastDoc, $title, $past, $time, $nop);
+    if (!$sch->execute()) {
+        $database->rollback();
+        fwrite(STDERR, "Past schedule insert failed.\n");
+        exit(1);
+    }
+    $pastSid = (int) $database->insert_id;
+    $ap = $database->prepare(
+        'INSERT INTO appointment (pid, apponum, scheduleid, appodate, cancelled_at, is_demo, record_source, verification_status)
+         VALUES (?,?,?,?,NULL,1,\'staging_seed\',\'synthetic_unverified\')'
+    );
+    $apponum = 1;
+    $ap->bind_param('iiis', $patientId, $apponum, $pastSid, $past);
+    if (!$ap->execute()) {
+        $database->rollback();
+        fwrite(STDERR, "Past appointment insert failed.\n");
+        exit(1);
+    }
 }
 
 $database->commit();
