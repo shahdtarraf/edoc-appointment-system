@@ -2,6 +2,9 @@
 
 The shared token must come from the environment, never from Git.
 /health stays unauthenticated so Render can probe liveness.
+
+This is a pure ASGI middleware so POST /recommend keeps its JSON body.
+Starlette BaseHTTPMiddleware can swallow the body and FastAPI then returns 422.
 """
 
 from __future__ import annotations
@@ -10,8 +13,6 @@ import os
 import time
 from collections import defaultdict, deque
 
-from fastapi import Request
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 MAX_BODY_BYTES = 8192
@@ -28,7 +29,17 @@ def token_configured() -> bool:
     return required_token() != ""
 
 
-def extract_token(request: Request) -> str:
+def extract_token_from_headers(headers: dict[str, str]) -> str:
+    header = headers.get("x-ai-service-token", "")
+    if header.strip():
+        return header.strip()
+    auth = headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+def extract_token(request) -> str:
     header = request.headers.get("x-ai-service-token", "")
     if header.strip():
         return header.strip()
@@ -61,27 +72,56 @@ def rate_limited(ip: str) -> bool:
     return False
 
 
-class RecommendGuardMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        path = request.url.path
-        if path != "/recommend":
-            return await call_next(request)
+def _scope_headers(scope: dict) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for key, value in scope.get("headers") or []:
+        out[key.decode("latin-1").lower()] = value.decode("latin-1")
+    return out
 
-        length = request.headers.get("content-length")
+
+class RecommendGuardMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        if scope.get("path") != "/recommend":
+            await self.app(scope, receive, send)
+            return
+
+        headers = _scope_headers(scope)
+        length = headers.get("content-length")
         if length is not None:
             try:
                 if int(length) > MAX_BODY_BYTES:
-                    return JSONResponse({"detail": "Request too large"}, status_code=413)
+                    await JSONResponse({"detail": "Request too large"}, status_code=413)(
+                        scope, receive, send
+                    )
+                    return
             except ValueError:
-                return JSONResponse({"detail": "Invalid content length"}, status_code=400)
+                await JSONResponse({"detail": "Invalid content length"}, status_code=400)(
+                    scope, receive, send
+                )
+                return
 
         if not token_configured():
-            return JSONResponse({"detail": "Recommendation service is not configured"}, status_code=503)
-        if not tokens_match(extract_token(request)):
-            return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+            await JSONResponse(
+                {"detail": "Recommendation service is not configured"},
+                status_code=503,
+            )(scope, receive, send)
+            return
+        if not tokens_match(extract_token_from_headers(headers)):
+            await JSONResponse({"detail": "Unauthorized"}, status_code=401)(scope, receive, send)
+            return
 
-        client_ip = request.client.host if request.client else "unknown"
+        client = scope.get("client")
+        client_ip = client[0] if client else "unknown"
         if rate_limited(client_ip):
-            return JSONResponse({"detail": "Too many requests"}, status_code=429)
+            await JSONResponse({"detail": "Too many requests"}, status_code=429)(
+                scope, receive, send
+            )
+            return
 
-        return await call_next(request)
+        await self.app(scope, receive, send)

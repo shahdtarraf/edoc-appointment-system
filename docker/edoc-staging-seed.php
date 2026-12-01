@@ -83,6 +83,7 @@ $doctors = array(
     array('email' => 'doctor.gp@edoc-demo.example', 'name' => 'Demo GP', 'spec' => 18, 'tel' => '0000000001'),
     array('email' => 'doctor.cardio@edoc-demo.example', 'name' => 'Demo Cardiology', 'spec' => 5, 'tel' => '0000000002'),
     array('email' => 'doctor.derm@edoc-demo.example', 'name' => 'Demo Dermatology', 'spec' => 13, 'tel' => '0000000003'),
+    array('email' => 'doctor.dental@edoc-demo.example', 'name' => 'Demo Dental', 'spec' => 11, 'tel' => '0000000004'),
 );
 
 $hash = edoc_store_password($plain);

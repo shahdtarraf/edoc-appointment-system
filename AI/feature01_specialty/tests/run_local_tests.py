@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -99,6 +100,29 @@ def main() -> int:
     long_result = model.recommend(long_text)
     if long_result.get("status") != "abstain" or long_result.get("abstain_reason") != "input_too_long":
         failures.append(f"long input: {long_result}")
+
+    os.environ["AI_SERVICE_TOKEN"] = "local-test-token"
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client:
+        denied = client.post("/recommend", json={"text": "لدي ألم شديد في الضرس"})
+        if denied.status_code != 401:
+            failures.append(f"unauthenticated recommend HTTP {denied.status_code}")
+        headers = {"X-AI-Service-Token": "local-test-token"}
+        ok = client.post(
+            "/recommend",
+            json={"text": "لدي ألم شديد في الضرس مع تورم في اللثة وحساسية للماء البارد"},
+            headers=headers,
+        )
+        if ok.status_code != 200:
+            failures.append(f"authenticated recommend HTTP {ok.status_code} body={ok.text[:200]}")
+        else:
+            body = ok.json()
+            if body.get("status") != "recommend":
+                failures.append(f"authenticated recommend status {body}")
+            elif not body.get("recommendations") or body["recommendations"][0].get("specialty_id") != 11:
+                failures.append(f"authenticated recommend ids {body.get('recommendations')}")
 
     if failures:
         print("FAILED")

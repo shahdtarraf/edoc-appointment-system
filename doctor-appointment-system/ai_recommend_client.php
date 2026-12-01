@@ -47,7 +47,122 @@ function edoc_ai_classify_http_failure($errno, $http)
     if ($code === 502 || $code === 503 || $code === 504) {
         return 'unavailable';
     }
+    if ($code === 400 || $code === 404 || $code === 422) {
+        return 'bad_response';
+    }
     return 'unreachable';
+}
+
+function edoc_ai_is_recommend_payload($decoded)
+{
+    if (!is_array($decoded) || !isset($decoded['status']) || !is_string($decoded['status'])) {
+        return false;
+    }
+    $status = $decoded['status'];
+    if (!in_array($status, array('recommend', 'ok', 'abstain', 'error', 'no_arabic_content'), true)) {
+        return false;
+    }
+    if (!isset($decoded['recommendations']) || !is_array($decoded['recommendations'])) {
+        return false;
+    }
+    return true;
+}
+
+function edoc_ai_finish_recommend($body, $http, $errno)
+{
+    $http = (int) $http;
+    $decoded = json_decode((string) $body, true);
+    if ($errno !== 0) {
+        error_log('AI recommend transport failed');
+        return array(
+            'ok' => false,
+            'transport' => edoc_ai_classify_http_failure($errno, $http),
+            'payload' => null,
+        );
+    }
+    if ($http >= 200 && $http < 300 && edoc_ai_is_recommend_payload($decoded)) {
+        return array(
+            'ok' => true,
+            'transport' => 'ok',
+            'payload' => $decoded,
+        );
+    }
+    error_log('AI recommend HTTP ' . $http);
+    $transport = edoc_ai_classify_http_failure(0, $http);
+    if ($http < 200 || $http >= 300) {
+        return array(
+            'ok' => false,
+            'transport' => $transport,
+            'payload' => null,
+        );
+    }
+    error_log('AI recommend response invalid');
+    return array(
+        'ok' => false,
+        'transport' => 'bad_response',
+        'payload' => null,
+    );
+}
+
+function edoc_specialty_in_directory($database, $specialtyId)
+{
+    if (!($database instanceof mysqli) || $database->connect_error) {
+        return false;
+    }
+    $stmt = $database->prepare('SELECT id FROM specialties WHERE id = ? LIMIT 1');
+    if ($stmt === false) {
+        return false;
+    }
+    $id = (int) $specialtyId;
+    $stmt->bind_param('i', $id);
+    $ok = false;
+    if ($stmt->execute()) {
+        $row = $stmt->get_result()->fetch_assoc();
+        $ok = (bool) $row;
+    }
+    $stmt->close();
+    return $ok;
+}
+
+function edoc_ai_select_bookable_recommendation($database, $payload)
+{
+    $empty = array(
+        'rec' => null,
+        'bookable' => false,
+        'in_directory' => false,
+    );
+    if (!is_array($payload) || empty($payload['recommendations']) || !is_array($payload['recommendations'])) {
+        return $empty;
+    }
+    $fallback = $empty;
+    foreach ($payload['recommendations'] as $rec) {
+        if (!is_array($rec)) {
+            continue;
+        }
+        $sid = isset($rec['specialty_id']) ? (int) $rec['specialty_id'] : 0;
+        if ($sid <= 0) {
+            continue;
+        }
+        $inDirectory = edoc_specialty_in_directory($database, $sid);
+        $bookable = false;
+        if (function_exists('edoc_booking_doctors')) {
+            $bookable = count(edoc_booking_doctors($database, $sid)) > 0;
+        } else {
+            $bookable = edoc_doctor_count_by_specialty($database, $sid) > 0;
+        }
+        $row = array(
+            'rec' => $rec,
+            'bookable' => $bookable,
+            'in_directory' => $inDirectory,
+        );
+        if ($fallback['rec'] === null) {
+            $fallback = $row;
+        }
+        if ($bookable) {
+            return $row;
+        }
+    }
+    return $fallback;
 }
 
 function edoc_ai_user_notice($transport)
@@ -106,7 +221,9 @@ function edoc_ai_recommend($text)
     $url = $base . '/recommend';
     $headers = array(
         'Content-Type: application/json; charset=utf-8',
+        'Accept: application/json',
         'X-AI-Service-Token: ' . $token,
+        'Authorization: Bearer ' . $token,
     );
     $isHttps = (stripos($url, 'https://') === 0);
 
@@ -116,6 +233,8 @@ function edoc_ai_recommend($text)
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
         curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $isHttps ? true : false);
@@ -124,28 +243,10 @@ function edoc_ai_recommend($text)
         $errno = curl_errno($ch);
         $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($errno !== 0 || $body === false) {
-            error_log('AI recommend transport failed');
-            return array(
-                'ok' => false,
-                'transport' => edoc_ai_classify_http_failure($errno, $http),
-                'payload' => null,
-            );
+        if ($body === false) {
+            $body = '';
         }
-        $decoded = json_decode($body, true);
-        if (!is_array($decoded) || $http < 200 || $http >= 300) {
-            error_log('AI recommend response invalid');
-            return array(
-                'ok' => false,
-                'transport' => edoc_ai_classify_http_failure(0, $http),
-                'payload' => null,
-            );
-        }
-        return array(
-            'ok' => true,
-            'transport' => 'ok',
-            'payload' => $decoded,
-        );
+        return edoc_ai_finish_recommend($body, $http, $errno);
     }
 
     $ssl = array();
@@ -180,20 +281,7 @@ function edoc_ai_recommend($text)
             $http = (int) $match[1];
         }
     }
-    $decoded = json_decode($body, true);
-    if (!is_array($decoded) || $http < 200 || $http >= 300) {
-        error_log('AI recommend response invalid');
-        return array(
-            'ok' => false,
-            'transport' => 'bad_response',
-            'payload' => null,
-        );
-    }
-    return array(
-        'ok' => true,
-        'transport' => 'ok',
-        'payload' => $decoded,
-    );
+    return edoc_ai_finish_recommend($body, $http, 0);
 }
 
 function edoc_doctor_count_by_specialty($database, $specialtyId)

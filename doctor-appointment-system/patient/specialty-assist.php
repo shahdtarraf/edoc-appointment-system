@@ -38,11 +38,12 @@ if ($error !== '') {
 }
 if (is_array($resultPayload)) {
     $status = isset($resultPayload['status']) ? $resultPayload['status'] : '';
+    $shownAssist = false;
     if ($status === 'recommend' && !empty($resultPayload['recommendations']) && is_array($resultPayload['recommendations'])) {
         foreach ($resultPayload['recommendations'] as $rec) {
             $sid = isset($rec['specialty_id']) ? (int) $rec['specialty_id'] : 0;
             $sname = isset($rec['specialty_name']) ? (string) $rec['specialty_name'] : '';
-            if (!edoc_is_supported_specialty($sid)) {
+            if (!edoc_is_supported_specialty($sid) || !edoc_specialty_in_directory($database, $sid)) {
                 continue;
             }
             if ($sname === '' && isset($supported[$sid])) {
@@ -53,8 +54,16 @@ if (is_array($resultPayload)) {
             echo '<p class="edoc-muted">' . edoc_h(edoc_t('assist_disclaimer')) . '</p>';
             echo '<a class="edoc-btn edoc-btn-primary" href="doctors.php?spec=' . $sid . '">' . edoc_h(edoc_t('view_doctors')) . '</a>';
             echo '</div>';
+            $shownAssist = true;
             break;
         }
+        if (!$shownAssist) {
+            edoc_alert('info', edoc_t('book_spec_unavailable'));
+        }
+    } elseif ($status === 'abstain' || $status === 'no_arabic_content') {
+        edoc_alert('info', edoc_t('book_no_suggestion'));
+    } elseif ($status !== '') {
+        edoc_alert('error', edoc_t('service_unavailable'));
     }
 }
 echo '</div><div class="edoc-card" style="margin-top:16px"><h3>' . edoc_h(edoc_t('assist_manual')) . '</h3><div class="edoc-grid">';

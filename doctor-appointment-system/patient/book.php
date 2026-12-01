@@ -85,24 +85,29 @@ if ($step === 1) {
         $st = isset($suggest['status']) ? $suggest['status'] : '';
         echo '<div class="edoc-alert edoc-alert-info">';
         if ($st === 'recommend' || $st === 'ok') {
-            $rec0 = (isset($suggest['recommendations'][0]) && is_array($suggest['recommendations'][0]))
-                ? $suggest['recommendations'][0]
-                : array();
+            $picked = edoc_ai_select_bookable_recommendation($database, $suggest);
+            $rec0 = (isset($picked['rec']) && is_array($picked['rec'])) ? $picked['rec'] : array();
             $name = isset($rec0['specialty_name']) ? $rec0['specialty_name'] : '';
             $sidSug = isset($rec0['specialty_id']) ? (int) $rec0['specialty_id'] : 0;
             $shown = edoc_specialty_label($sidSug, $name);
-            $alt = edoc_specialty_alt_label($sidSug, $name);
-            echo '<p>' . edoc_h(edoc_t('book_suggested')) . ': <strong>' . edoc_h($shown) . '</strong>';
-            if ($alt !== '') {
-                echo ' <span class="edoc-muted">(' . edoc_h($alt) . ')</span>';
-            }
-            echo '</p>';
-            if ($sidSug > 0) {
+            if ($sidSug > 0 && !empty($picked['bookable'])) {
+                $alt = edoc_specialty_alt_label($sidSug, $name);
+                echo '<p>' . edoc_h(edoc_t('book_suggested')) . ': <strong>' . edoc_h($shown) . '</strong>';
+                if ($alt !== '') {
+                    echo ' <span class="edoc-muted">(' . edoc_h($alt) . ')</span>';
+                }
+                echo '</p>';
                 echo '<a class="edoc-btn edoc-btn-primary" href="book.php?step=2&spec=' . $sidSug . '">' . edoc_h(edoc_t('book_use_suggestion')) . '</a>';
+            } elseif ($sidSug > 0) {
+                echo '<p>' . edoc_h(edoc_t('book_spec_unavailable')) . '</p>';
+                echo '<p>' . edoc_h(edoc_t('book_suggested')) . ': <strong>' . edoc_h($shown) . '</strong></p>';
+            } else {
+                echo '<p>' . edoc_h(edoc_t('book_no_suggestion')) . '</p>';
             }
+        } elseif ($st === 'abstain' || $st === 'no_arabic_content') {
+            echo '<p>' . edoc_h(edoc_t('book_no_suggestion')) . '</p>';
         } else {
-            $msg = isset($suggest['message']) ? (string) $suggest['message'] : edoc_t('book_no_suggestion');
-            echo '<p>' . edoc_h($msg) . '</p>';
+            echo '<p>' . edoc_h(edoc_t('service_unavailable')) . '</p>';
         }
         echo '</div>';
     }

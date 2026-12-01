@@ -229,6 +229,7 @@ return array(
     'book_suggested' => 'Suggested specialty',
     'book_use_suggestion' => 'Continue with this specialty',
     'book_no_suggestion' => 'Could not suggest a specialty. Choose one from the list.',
+    'book_spec_unavailable' => 'The suggested specialty is not available to book right now. Choose one from the list.',
     'book_docs_available' => 'doctors with openings',
     'book_open_slots' => 'Open slots',
     'book_no_slots' => 'No appointments are available for this choice.',
