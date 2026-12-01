@@ -7,7 +7,7 @@
 - المستودع: https://github.com/shahdtarraf/edoc-appointment-system
 - الفرع المطلوب: `phase-1-security-fixes`
 - الالتزام المعروف قبل هذه الدفعة: `919a5e6`
-- الالتزام بعد تصحيحات النشر (إن اكتمل الدفع): يُحدَّث بعد `git push`
+- الالتزام المدفوع لهذه الدفعة: `4d40702` Raise AI cold-start timeouts and wire Render Blueprint URLs for a free staging demo.
 
 لم يُنفَّذ Force Push. لم يُدفع إلى `main`.
 
