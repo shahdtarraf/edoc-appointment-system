@@ -83,7 +83,7 @@ echo '<select name="spec"><option value="0">' . edoc_h(edoc_t('filter_spec')) . 
 if ($specOptions) {
     while ($sp = $specOptions->fetch_assoc()) {
         $sel = ((int) $sp['id'] === $spec) ? ' selected' : '';
-        echo '<option value="' . (int) $sp['id'] . '"' . $sel . '>' . edoc_h($sp['sname']) . '</option>';
+        echo '<option value="' . (int) $sp['id'] . '"' . $sel . '>' . edoc_h(edoc_specialty_label((int) $sp['id'], $sp['sname'])) . '</option>';
     }
 }
 echo '</select>';
@@ -106,7 +106,11 @@ while ($row = $res->fetch_assoc()) {
     echo '<div class="edoc-card"><div class="edoc-doc">' . edoc_avatar_html($row['docname']) . '<div>';
     echo edoc_demo_badge();
     echo '<h3>' . edoc_h($row['docname']) . '</h3>';
-    echo '<p class="edoc-muted">' . edoc_h($row['sname']);
+    echo '<p class="edoc-muted">' . edoc_h(edoc_specialty_label((int) $row['specialties'], $row['sname']));
+    $altSpec = edoc_specialty_alt_label((int) $row['specialties'], $row['sname']);
+    if ($altSpec !== '') {
+        echo ' · ' . edoc_h($altSpec);
+    }
     if (!empty($row['facility_name'])) {
         echo ' · ' . edoc_h($row['facility_name']);
     }

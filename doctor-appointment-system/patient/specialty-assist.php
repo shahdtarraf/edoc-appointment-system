@@ -24,7 +24,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 edoc_app_start(edoc_t('assist_title'), 'p', $username, $useremail, 'specialty-assist.php');
 echo '<div class="edoc-card">';
-echo '<p>' . edoc_h(edoc_t('assist_disclaimer')) . ' ' . edoc_h(edoc_t('not_diagnosis')) . '</p>';
 echo '<form method="post" action="specialty-assist.php">';
 echo edoc_csrf_field();
 echo '<label class="edoc-label" for="symptom_text">' . edoc_h(edoc_t('assist_hint')) . '</label>';
@@ -37,10 +36,6 @@ if ($error !== '') {
 }
 if (is_array($resultPayload)) {
     $status = isset($resultPayload['status']) ? $resultPayload['status'] : '';
-    $message = isset($resultPayload['message']) ? (string) $resultPayload['message'] : '';
-    if ($message !== '') {
-        echo '<p class="edoc-muted">' . edoc_h($message) . '</p>';
-    }
     if ($status === 'recommend' && !empty($resultPayload['recommendations']) && is_array($resultPayload['recommendations'])) {
         foreach ($resultPayload['recommendations'] as $rec) {
             $sid = isset($rec['specialty_id']) ? (int) $rec['specialty_id'] : 0;
@@ -52,7 +47,7 @@ if (is_array($resultPayload)) {
                 $sname = $supported[$sid];
             }
             echo '<div class="edoc-card" style="margin-top:12px">';
-            echo '<h3>' . edoc_h($sname) . '</h3>';
+            echo edoc_specialty_html($sid, $sname, 'h3');
             echo '<p class="edoc-muted">' . edoc_h(edoc_t('assist_disclaimer')) . '</p>';
             echo '<a class="edoc-btn edoc-btn-primary" href="doctors.php?spec=' . $sid . '">' . edoc_h(edoc_t('view_doctors')) . '</a>';
             echo '</div>';
@@ -62,7 +57,7 @@ if (is_array($resultPayload)) {
 }
 echo '</div><div class="edoc-card" style="margin-top:16px"><h3>' . edoc_h(edoc_t('assist_manual')) . '</h3><div class="edoc-grid">';
 foreach ($supported as $sid => $sname) {
-    echo '<a class="edoc-card" href="doctors.php?spec=' . (int) $sid . '">' . edoc_h($sname) . '</a>';
+    echo '<a class="edoc-card" href="doctors.php?spec=' . (int) $sid . '">' . edoc_specialty_html((int) $sid, $sname, 'h3') . '</a>';
 }
 echo '</div></div>';
 edoc_app_end();

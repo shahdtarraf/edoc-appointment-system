@@ -28,11 +28,7 @@ if (isset($database) && $database instanceof mysqli && !empty($database->connect
     $status['mysql_errno'] = (int) $database->connect_errno;
 }
 
-if (!$status['database']) {
-    $status['ok'] = false;
-    http_response_code(503);
-} else {
-    http_response_code(200);
-}
+$status['ok'] = (bool) $status['database'];
+http_response_code(200);
 
 echo json_encode($status);

@@ -12,7 +12,7 @@ function edoc_assistant_widget()
         $role = $_SESSION['usertype'];
     }
     if ($lang === 'en') {
-        $welcome = 'I help you use eDoc Demo: accounts, specialties, doctors, and simulated booking. I am not a clinician and I cannot book for you.';
+        $welcome = 'I help you use eDoc: accounts, specialties, doctors, and booking. I am not a clinician and I cannot diagnose or prescribe.';
         $placeholder = 'Ask how to use the platform…';
         $send = 'Send';
         $close = 'Close';
@@ -30,7 +30,7 @@ function edoc_assistant_widget()
             'a' => array('How do I add a doctor?', 'How do I add a session?', 'How are facilities managed?'),
         );
     } else {
-        $welcome = 'أساعدك في استخدام eDoc التجريبية: الحساب، التخصصات، الأطباء، والحجز المحاكى. لست طبيباً ولا أحجز نيابة عنك.';
+        $welcome = 'أساعدك في استخدام eDoc: الحساب، التخصصات، الأطباء، والحجز. لست طبيباً ولا أشخص ولا أصف دواء.';
         $placeholder = 'اسأل عن استخدام المنصة…';
         $send = 'إرسال';
         $close = 'إغلاق';
@@ -50,7 +50,7 @@ function edoc_assistant_widget()
     }
     $examples = isset($chips[$role]) ? $chips[$role] : $chips['guest'];
     echo '<div id="edoc-assistant" data-endpoint="' . edoc_h($prefix) . 'assistant-chat.php" data-csrf="' . edoc_h(edoc_csrf_token()) . '" data-welcome="' . edoc_h($welcome) . '" data-error="' . edoc_h($error) . '" data-copy="' . edoc_h($copy) . '" data-intro="' . edoc_h($intro) . '">';
-    echo '<button type="button" class="edoc-assist-btn" aria-label="' . edoc_h($open) . '">' . edoc_h($open) . '</button>';
+    echo '<button type="button" class="edoc-assist-btn" aria-label="' . edoc_h($open) . '"><span class="edoc-assist-fab-dot"></span>' . edoc_h($open) . '</button>';
     echo '<div class="edoc-assist-panel" role="dialog" aria-label="' . edoc_h($open) . '">';
     echo '<div class="edoc-assist-head"><div><strong>' . edoc_h($open) . '</strong><span class="edoc-assist-sub">' . edoc_h($lang === 'en' ? 'Platform guide' : 'دليل استخدام المنصة') . '</span></div><span class="edoc-assist-tools">';
     echo '<button type="button" data-reset>' . edoc_h($reset) . '</button> ';

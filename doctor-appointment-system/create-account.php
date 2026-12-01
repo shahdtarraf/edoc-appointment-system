@@ -8,6 +8,7 @@ if (empty($_SESSION['personal']) || !is_array($_SESSION['personal'])) {
 }
 
 $error = '';
+$shownEmail = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!edoc_csrf_verify()) {
         $error = edoc_t('status_err');
@@ -18,10 +19,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $address = (string) $_SESSION['personal']['address'];
         $nic = 'NOT-A-NATIONAL-ID';
         $dob = (string) $_SESSION['personal']['dob'];
-        $email = trim((string) $_POST['newemail']);
+        $email = strtolower(trim((string) $_POST['newemail']));
+        $shownEmail = $email;
         $tele = trim((string) $_POST['tele']);
         $newpassword = (string) $_POST['newpassword'];
         $cpassword = (string) $_POST['cpassword'];
+        unset($_POST['usertype'], $_POST['role'], $_POST['utype'], $_POST['userrole']);
+        $accountType = 'p';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
             $error = edoc_t('invalid_input');
         } elseif ($newpassword !== $cpassword || $newpassword === '') {
@@ -31,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param('s', $email);
             $stmt->execute();
             if ($stmt->get_result()->num_rows === 1) {
-                $error = edoc_t('email_taken');
+                $error = edoc_t('email_taken') . ' (' . $email . ')';
             } else {
                 $storedPassword = edoc_store_password($newpassword);
                 $ins = null;
@@ -42,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'INSERT INTO patient (pemail, pname, ppassword, paddress, pnic, pdob, ptel, is_demo, record_source, verification_status)
                          VALUES (?,?,?,?,?,?,?,1,?,?)'
                     );
-                    $src = 'demo_seed_v1';
+                    $src = 'self_signup';
                     $ver = 'synthetic_unverified';
                     $ins->bind_param('sssssssss', $email, $name, $storedPassword, $address, $nic, $dob, $tele, $src, $ver);
                 } else {
@@ -51,16 +55,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($ins && $ins->execute()) {
                     if (edoc_has_column($database, 'webuser', 'is_demo')) {
-                        $w = $database->prepare('INSERT INTO webuser (email, usertype, is_demo, record_source) VALUES (?,\'p\',1,\'demo_seed_v1\')');
+                        $w = $database->prepare('INSERT INTO webuser (email, usertype, is_demo, record_source) VALUES (?,?,1,\'self_signup\')');
+                        $w->bind_param('ss', $email, $accountType);
                     } else {
-                        $w = $database->prepare('INSERT INTO webuser (email, usertype) VALUES (?,\'p\')');
+                        $w = $database->prepare('INSERT INTO webuser (email, usertype) VALUES (?,?)');
+                        $w->bind_param('ss', $email, $accountType);
                     }
-                    $w->bind_param('s', $email);
                     $w->execute();
                     $w->close();
                     session_regenerate_id(true);
                     $_SESSION['user'] = $email;
-                    $_SESSION['usertype'] = 'p';
+                    $_SESSION['usertype'] = $accountType;
                     header('Location: patient/index.php');
                     exit;
                 }
@@ -80,8 +85,8 @@ if ($error !== '') {
 }
 echo '<form class="edoc-form" method="post">';
 echo edoc_csrf_field();
-echo '<label class="edoc-label">' . edoc_h(edoc_t('email')) . '<input class="edoc-field" type="email" name="newemail" required maxlength="255"></label>';
-echo '<label class="edoc-label">' . edoc_h(edoc_t('phone')) . '<input class="edoc-field" name="tele" maxlength="32" value="000-DEMO-NEW"></label>';
+echo '<label class="edoc-label">' . edoc_h(edoc_t('email')) . '<input class="edoc-field" type="email" name="newemail" required maxlength="255" value="' . edoc_h($shownEmail) . '" autocomplete="off"></label>';
+echo '<label class="edoc-label">' . edoc_h(edoc_t('phone')) . '<input class="edoc-field" name="tele" maxlength="32"></label>';
 echo '<label class="edoc-label">' . edoc_h(edoc_t('password')) . '<input class="edoc-field" type="password" name="newpassword" required autocomplete="new-password"></label>';
 echo '<label class="edoc-label">' . edoc_h(edoc_t('confirm_password')) . '<input class="edoc-field" type="password" name="cpassword" required></label>';
 echo '<div class="edoc-form-actions"><button class="edoc-btn edoc-btn-primary" type="submit">' . edoc_h(edoc_t('nav_signup')) . '</button></div>';

@@ -1,9 +1,9 @@
 FROM php:8.2-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssl \
+    && apt-get install -y --no-install-recommends openssl libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install mysqli pdo_mysql \
+    && docker-php-ext-install mysqli pdo_mysql curl \
     && mkdir -p /var/lib/php/sessions \
     && chown -R www-data:www-data /var/lib/php/sessions \
     && printf '%s\n' \
@@ -28,7 +28,8 @@ RUN apt-get update \
     && a2enconf edoc
 
 COPY docker/start-apache.sh /usr/local/bin/start-apache.sh
-RUN chmod +x /usr/local/bin/start-apache.sh
+COPY docker/edoc-bootstrap-admin.php /usr/local/bin/edoc-bootstrap-admin.php
+RUN chmod +x /usr/local/bin/start-apache.sh && chmod 0755 /usr/local/bin/edoc-bootstrap-admin.php
 
 COPY doctor-appointment-system/ /var/www/html/
 

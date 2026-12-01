@@ -11,9 +11,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $docid = (int) $_POST['docid'];
         $nop = (int) $_POST['nop'];
         $date = (string) $_POST['date'];
-        $time = (string) $_POST['time'];
-        if ($title === '' || $docid < 1 || $nop < 1 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $time = isset($_POST['time']) ? trim((string) $_POST['time']) : '';
+        if (preg_match('/^\d{2}:\d{2}$/', $time)) {
+            $time .= ':00';
+        }
+        $today = date('Y-m-d');
+        $now = date('H:i:s');
+        if ($title === '' || $docid < 1 || $nop < 1 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{2}:\d{2}:\d{2}$/', $time)) {
             $error = edoc_t('invalid_input');
+        } elseif ($date < $today || ($date === $today && $time <= $now)) {
+            $error = edoc_t('session_in_past');
         } else {
             $docidStr = (string) $docid;
             if (edoc_has_column($database, 'schedule', 'is_demo')) {
@@ -40,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$docs = $database->query('SELECT docid, docname FROM doctor ORDER BY docname LIMIT 200');
+$docs = $database->query('SELECT docid, docname, docemail FROM doctor ORDER BY docname LIMIT 200');
 edoc_app_start(edoc_t('add_session'), 'a', $username, $useremail, 'schedule.php');
 if ($ok) {
     edoc_alert('ok', edoc_t('status_ok'));
@@ -54,7 +61,7 @@ echo edoc_csrf_field();
 echo '<label class="edoc-label">' . edoc_h(edoc_t('session_title')) . '<input class="edoc-field" name="title" required maxlength="120" value="DEMO simulated session"></label>';
 echo '<label class="edoc-label">' . edoc_h(edoc_t('doctor_name')) . '<select class="edoc-field" name="docid">';
 while ($row = $docs->fetch_assoc()) {
-    echo '<option value="' . (int) $row['docid'] . '">' . edoc_h($row['docname']) . '</option>';
+    echo '<option value="' . (int) $row['docid'] . '">' . edoc_h($row['docname'] . ' — ' . $row['docemail']) . '</option>';
 }
 echo '</select></label>';
 echo '<label class="edoc-label">' . edoc_h(edoc_t('session_date')) . '<input class="edoc-field" type="date" name="date" required></label>';

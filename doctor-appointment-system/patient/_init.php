@@ -14,4 +14,4 @@ if (!$userfetch) {
     exit;
 }
 $userid = (int) $userfetch['pid'];
-$username = $userfetch['pname'];
+$username = edoc_patient_display_name(isset($userfetch['pname']) ? $userfetch['pname'] : '', $useremail);

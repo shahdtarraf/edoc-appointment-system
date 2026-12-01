@@ -67,7 +67,7 @@ function edoc_login_check($database, $role, $email, $password)
 
 $loginFailed = false;
 if ($_POST) {
-    $email = isset($_POST['useremail']) ? trim((string) $_POST['useremail']) : '';
+    $email = isset($_POST['useremail']) ? strtolower(trim((string) $_POST['useremail'])) : '';
     $password = isset($_POST['userpassword']) ? (string) $_POST['userpassword'] : '';
     $genericFail = true;
     if (!edoc_csrf_verify()) {
@@ -113,22 +113,82 @@ if ($_POST) {
     }
 }
 
+$hero = edoc_prefix() . 'img/brand/hero-clinic.jpg';
+$googleClient = edoc_google_client_id();
+$googleErr = isset($_GET['google']) && $_GET['google'] === 'err';
+$emailUnknown = false;
+if ($loginFailed && isset($email) && $email !== '' && isset($database) && $database instanceof mysqli && !$database->connect_error) {
+    $look = $database->prepare('SELECT email FROM webuser WHERE email = ? LIMIT 1');
+    if ($look) {
+        $look->bind_param('s', $email);
+        if ($look->execute()) {
+            $emailUnknown = $look->get_result()->num_rows !== 1;
+        }
+        $look->close();
+    }
+}
+$demoLogin = function_exists('edoc_is_demo_database') && edoc_is_demo_database();
+
 edoc_head(edoc_t('login_title'));
-edoc_public_nav();
-echo '<div class="edoc-auth"><div class="edoc-auth-card">';
-echo '<a class="edoc-brand" href="index.php">' . edoc_h(edoc_t('brand')) . '</a>';
+echo '<div class="edoc-login-split">';
+echo '<aside class="edoc-login-visual" style="background-image:url(\'' . edoc_h($hero) . '\')"></aside>';
+echo '<div class="edoc-login-pane"><div class="edoc-auth-card">';
+echo '<a class="edoc-brand" href="index.php">' . edoc_h(edoc_t('brand')) . '<span>' . edoc_h(edoc_t('tagline')) . '</span></a>';
 echo '<h1>' . edoc_h(edoc_t('login_title')) . '</h1>';
 echo '<p class="edoc-muted">' . edoc_h(edoc_t('login_sub')) . '</p>';
 if ($loginFailed) {
-    edoc_alert('error', edoc_t('wrong_credentials'));
+    edoc_alert('error', ($demoLogin && $emailUnknown) ? edoc_t('login_email_unknown') : edoc_t('wrong_credentials'));
 }
-echo '<form method="post" action="login.php" style="display:grid;gap:12px;margin-top:16px">';
+if ($googleErr) {
+    edoc_alert('error', edoc_t('google_failed'));
+}
+if ($googleClient !== '') {
+    echo '<div id="edoc-google-btn" class="edoc-google-wrap"></div>';
+    echo '<p class="edoc-muted edoc-or">' . edoc_h(edoc_t('or_email_login')) . '</p>';
+}
+$shownEmail = ($loginFailed && isset($email)) ? $email : '';
+echo '<form method="post" action="login.php" class="edoc-login-form" id="edoc-login-form">';
 echo edoc_csrf_field();
-echo '<label class="edoc-label">' . edoc_h(edoc_t('email')) . '<input class="edoc-field" type="email" name="useremail" required maxlength="255" autocomplete="username"></label>';
-echo '<label class="edoc-label">' . edoc_h(edoc_t('password')) . '<input class="edoc-field" type="password" name="userpassword" required autocomplete="current-password"></label>';
-echo '<button class="edoc-btn edoc-btn-primary" type="submit">' . edoc_h(edoc_t('login_btn')) . '</button>';
+echo '<label class="edoc-label">' . edoc_h(edoc_t('email')) . '<input class="edoc-field" type="email" name="useremail" id="edoc-email" required maxlength="255" value="' . edoc_h($shownEmail) . '" autocomplete="username" autocapitalize="none" spellcheck="false"></label>';
+echo '<label class="edoc-label">' . edoc_h(edoc_t('password'));
+echo '<span class="edoc-pass-wrap"><input class="edoc-field" type="password" name="userpassword" id="edoc-pass" required autocomplete="current-password">';
+echo '<button type="button" class="edoc-pass-toggle" data-show="' . edoc_h(edoc_t('show_password')) . '" data-hide="' . edoc_h(edoc_t('hide_password')) . '">' . edoc_h(edoc_t('show_password')) . '</button></span></label>';
+echo '<button class="edoc-btn edoc-btn-primary edoc-btn-lg" type="submit">' . edoc_h(edoc_t('login_btn')) . '</button>';
 echo '</form>';
 echo '<p>' . edoc_h(edoc_t('no_account')) . ' <a href="signup.php">' . edoc_h(edoc_t('nav_signup')) . '</a></p>';
 echo '<p><a href="' . edoc_h(edoc_lang_toggle_url()) . '">' . edoc_h(edoc_t('lang_switch')) . '</a> · <a href="index.php">' . edoc_h(edoc_t('nav_home')) . '</a></p>';
-echo '</div></div>';
+echo '</div></div></div>';
+echo '<script>
+(function(){
+  var t=document.querySelector(".edoc-pass-toggle");
+  var i=document.getElementById("edoc-pass");
+  var f=document.getElementById("edoc-login-form");
+  if(t&&i){t.addEventListener("click",function(){var on=i.type==="password";i.type=on?"text":"password";t.textContent=on?t.getAttribute("data-hide"):t.getAttribute("data-show");});}
+  if(f){f.addEventListener("submit",function(){var b=f.querySelector("button[type=submit]");if(b){b.disabled=true;b.textContent="…";}});}
+})();
+</script>';
+if ($googleClient !== '') {
+    $csrfJs = edoc_csrf_token();
+    echo '<script>
+function edocGoogleInit(){
+  if (!window.google || !google.accounts) return;
+  google.accounts.id.initialize({
+    client_id: ' . json_encode($googleClient) . ',
+    callback: function(resp){
+      fetch("google-login.php", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id_token: resp.credential, csrf_token: ' . json_encode($csrfJs) . '})
+      }).then(function(r){ return r.json(); }).then(function(d){
+        if (d && d.ok && d.redirect) { window.location = d.redirect; return; }
+        window.location = "login.php?google=err";
+      }).catch(function(){ window.location = "login.php?google=err"; });
+    }
+  });
+  var el=document.getElementById("edoc-google-btn");
+  if(el){ google.accounts.id.renderButton(el, {theme:"outline", size:"large", width:320, text:"continue_with", locale:' . json_encode(edoc_lang() === 'en' ? 'en' : 'ar') . '}); }
+}
+</script>';
+    echo '<script src="https://accounts.google.com/gsi/client" async defer onload="edocGoogleInit()"></script>';
+}
 edoc_page_end();

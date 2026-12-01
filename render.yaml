@@ -20,6 +20,8 @@ services:
     name: edoc-web-staging
     plan: free
     runtime: docker
+    branch: phase-1-security-fixes
+    autoDeploy: true
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health.php
@@ -55,6 +57,8 @@ services:
     name: edoc-specialty-staging
     plan: free
     runtime: docker
+    branch: phase-1-security-fixes
+    autoDeploy: true
     dockerfilePath: ./AI/feature01_specialty/Dockerfile
     dockerContext: ./AI/feature01_specialty
     healthCheckPath: /health
@@ -68,6 +72,8 @@ services:
     name: edoc-assistant-staging
     plan: free
     runtime: docker
+    branch: phase-1-security-fixes
+    autoDeploy: true
     dockerfilePath: ./AI/feature02_assistant/Dockerfile
     dockerContext: ./AI/feature02_assistant
     healthCheckPath: /health

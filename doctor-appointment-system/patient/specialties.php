@@ -5,19 +5,20 @@ $q = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
 $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
 $per = 12;
 $offset = ($page - 1) * $per;
-$like = '%' . $q . '%';
-if ($q !== '') {
-    $c = $database->prepare('SELECT COUNT(*) c FROM specialties WHERE sname LIKE ?');
-    $c->bind_param('s', $like);
+$filter = edoc_specialties_search_filter($q);
+if ($filter['sql'] !== '') {
+    $c = $database->prepare('SELECT COUNT(*) c FROM specialties s WHERE ' . $filter['sql']);
+    edoc_stmt_bind($c, $filter['types'], $filter['params']);
     $c->execute();
     $total = (int) $c->get_result()->fetch_assoc()['c'];
     $c->close();
     $stmt = $database->prepare(
         'SELECT s.id, s.sname, COUNT(d.docid) docs FROM specialties s
-         LEFT JOIN doctor d ON d.specialties = s.id WHERE s.sname LIKE ?
+         LEFT JOIN doctor d ON d.specialties = s.id WHERE ' . $filter['sql'] . '
          GROUP BY s.id, s.sname ORDER BY s.id LIMIT ? OFFSET ?'
     );
-    $stmt->bind_param('sii', $like, $per, $offset);
+    $params = array_merge($filter['params'], array($per, $offset));
+    edoc_stmt_bind($stmt, $filter['types'] . 'ii', $params);
 } else {
     $total = (int) $database->query('SELECT COUNT(*) c FROM specialties')->fetch_assoc()['c'];
     $stmt = $database->prepare(
@@ -38,7 +39,7 @@ echo '<div class="edoc-grid">';
 while ($row = $res->fetch_assoc()) {
     echo '<a class="edoc-card" href="doctors.php?spec=' . (int) $row['id'] . '">';
     echo '<div class="edoc-avatar" style="background:var(--edoc-soft);color:var(--edoc-primary-dark)">' . (int) $row['id'] . '</div>';
-    echo '<h3>' . edoc_h($row['sname']) . '</h3>';
+    echo edoc_specialty_html((int) $row['id'], $row['sname'], 'h3');
     echo '<p class="edoc-muted">' . (int) $row['docs'] . ' ' . edoc_h(edoc_t('doctors_in_spec')) . ' ' . edoc_demo_badge() . '</p></a>';
 }
 echo '</div><div class="edoc-pager">';

@@ -2,44 +2,44 @@
   "documents": [
     {
       "id": "booking.steps.ar",
-      "title": "خطوات حجز جلسة تجريبية",
-      "source": "patient/schedule.php / booking.php / booking-complete.php",
-      "source_label": "الجلسات والحجز",
+      "title": "خطوات حجز موعد",
+      "source": "patient/book.php / book-done.php",
+      "source_label": "حجز موعد",
       "roles": ["guest", "p"],
       "lang": "ar",
-      "text": "1. اختر طبيباً أو افتح الجلسات.\n2. اختر جلسة محاكاة بتاريخ اليوم أو بعده.\n3. راجع شارة DEMO والطبيب التجريبي.\n4. اضغط تأكيد الحجز التجريبي.\n5. يظهر رقم الموعد.\n6. راجع حجوزاتي. الحجز محاكاة ولا يرسل إشعارات. هذا المساعد لا يحجز نيابة عنك.",
+      "text": "1. سجّل الدخول ثم اضغط احجز موعداً جديداً.\n2. اختر التخصص، أو اكتب وصفاً قصيراً إن لم تكن متأكداً (الاقتراح ليس تشخيصاً).\n3. اختر طبيباً من القائمة الفعلية.\n4. اختر يوماً يظهر فيه دوام الطبيب ثم ساعة غير محجوزة.\n5. راجع الملخص ثم اضغط تأكيد الحجز.\n6. احتفظ برقم المرجع EDC. المساعد لا يحجز نيابة عنك ولا يصف دواء.",
       "questions": ["كيف أحجز جلسة", "خطوات الحجز", "كيف أحجز موعداً", "بدي احجز عند دكتور", "وين بلاقي المواعيد", "شو طريقة الحجز", "كيف اختار الجلسة"],
-      "followups": ["أين أجد مواعيدي؟", "ما معنى Demo Appointment؟"]
+      "followups": ["أين أجد مواعيدي؟", "ماذا أفعل إذا امتلأ الوقت؟"]
     },
     {
       "id": "booking.steps.en",
-      "title": "How to book a simulated session",
-      "source": "patient/schedule.php / booking.php / booking-complete.php",
-      "source_label": "Sessions and booking",
+      "title": "How to book an appointment",
+      "source": "patient/book.php / book-done.php",
+      "source_label": "Book appointment",
       "roles": ["guest", "p"],
       "lang": "en",
-      "text": "1. Pick a doctor or open Sessions.\n2. Choose a simulated session from today onward.\n3. Review the DEMO badge.\n4. Confirm simulated booking.\n5. Note the appointment number.\n6. Open My bookings. This chat cannot create the booking.",
+      "text": "1. Sign in and tap Book a new appointment.\n2. Choose a specialty, or describe your need if you are unsure (this is not a diagnosis).\n3. Pick a listed doctor.\n4. Choose a working day then a free hour.\n5. Review the summary and confirm.\n6. Keep the EDC reference. This chat cannot create the booking or prescribe.",
       "questions": ["how do I book a session", "booking steps", "make an appointment", "how do I pick a session"],
-      "followups": ["Where are my appointments?", "What does a Demo Appointment mean?"]
+      "followups": ["Where are my appointments?", "What if the time is taken?"]
     },
     {
       "id": "booking.csrf.ar",
       "title": "تأكيد الحجز",
-      "source": "patient/booking-complete.php",
-      "source_label": "تأكيد الحجز التجريبي",
+      "source": "patient/book.php",
+      "source_label": "تأكيد الحجز",
       "roles": ["guest", "p"],
       "lang": "ar",
-      "text": "التأكيد يتم من صفحة الحجز بزر تأكيد الحجز التجريبي. إن امتلأت الجلسة أو فشل التحقق يُعاد توجيهك إلى الجلسات. هذا المساعد لا ينشئ الحجوزات نيابة عنك.",
+      "text": "أكّد الحجز من خطوة المراجعة بزر تأكيد الحجز. إن امتلأ الوقت أو حُجز من مريض آخر تظهر رسالة واضحة لاختيار ساعة أخرى. المساعد لا ينشئ الحجوزات نيابة عنك.",
       "questions": ["فشل الحجز", "لم يظهر رقم الموعد"]
     },
     {
       "id": "booking.csrf.en",
       "title": "Confirming a booking",
-      "source": "patient/booking-complete.php",
-      "source_label": "Confirm simulated booking",
+      "source": "patient/book.php",
+      "source_label": "Confirm booking",
       "roles": ["guest", "p"],
       "lang": "en",
-      "text": "Confirm on the booking page with Confirm simulated booking. If the session is full or verification fails you return to Sessions. This assistant does not create bookings for you.",
+      "text": "Confirm on the review step with Confirm booking. If the slot is full or taken you are asked to pick another hour. This assistant does not create bookings for you.",
       "questions": ["booking failed", "no appointment number"]
     }
   ]

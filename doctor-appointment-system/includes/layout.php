@@ -9,9 +9,9 @@ function edoc_head($title)
     echo '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . edoc_h($title) . '</title>';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
-    echo '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">';
-    echo '<link rel="stylesheet" href="' . edoc_h($prefix) . 'css/edoc-ui.css">';
-    echo '<link rel="stylesheet" href="' . edoc_h($prefix) . 'css/edoc-assistant.css">';
+    echo '<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">';
+    echo '<link rel="stylesheet" href="' . edoc_h($prefix) . 'css/edoc-ui.css?v=20261124g">';
+    echo '<link rel="stylesheet" href="' . edoc_h($prefix) . 'css/edoc-assistant.css?v=20261124e">';
     echo '</head><body class="edoc-body">';
 }
 
@@ -43,8 +43,13 @@ function edoc_page_end()
 function edoc_public_footer()
 {
     $p = edoc_prefix();
-    echo '<footer class="edoc-container edoc-footer"><p>' . edoc_h(edoc_t('footer_demo')) . '</p>';
-    echo '<p><a href="' . $p . 'index.legacy.html">' . edoc_h(edoc_t('footer_legacy')) . '</a></p></footer>';
+    echo '<footer class="edoc-container edoc-footer">';
+    echo '<p><a href="' . $p . 'index.php">' . edoc_h(edoc_t('nav_home')) . '</a> · ';
+    echo '<a href="' . $p . 'specialties.php">' . edoc_h(edoc_t('nav_specialties')) . '</a> · ';
+    echo '<a href="' . $p . 'login.php">' . edoc_h(edoc_t('nav_login')) . '</a> · ';
+    echo '<a href="' . $p . 'signup.php">' . edoc_h(edoc_t('nav_signup')) . '</a></p>';
+    echo '<p>' . edoc_h(edoc_t('footer_demo')) . '</p>';
+    echo '<p class="edoc-footer-legal">' . edoc_h(edoc_t('footer_legal')) . '</p></footer>';
     edoc_page_end();
 }
 
@@ -53,32 +58,25 @@ function edoc_menu_items($role)
     if ($role === 'p') {
         return array(
             'index.php' => edoc_t('dashboard'),
-            'specialties.php' => edoc_t('nav_specialties'),
-            'doctors.php' => edoc_t('find_doctor'),
-            'schedule.php' => edoc_t('sessions'),
             'appointment.php' => edoc_t('my_bookings'),
-            'specialty-assist.php' => edoc_t('specialty_help'),
-            'ai-features.php' => edoc_t('ai_features'),
+            'book.php' => edoc_t('book_new'),
             'settings.php' => edoc_t('settings'),
         );
     }
     if ($role === 'd') {
         return array(
-            'index.php' => edoc_t('dashboard'),
-            'schedule.php' => edoc_t('my_sessions'),
+            'index.php' => edoc_t('today_schedule'),
             'appointment.php' => edoc_t('booked_appts'),
             'patient.php' => edoc_t('patients'),
+            'ai-features.php' => edoc_t('ai_f5'),
             'settings.php' => edoc_t('settings'),
         );
     }
     return array(
         'index.php' => edoc_t('dashboard'),
-        'doctors.php' => edoc_t('find_doctor'),
-        'specialties.php' => edoc_t('nav_specialties'),
-        'facilities.php' => edoc_t('facilities'),
-        'schedule.php' => edoc_t('sessions'),
-        'appointment.php' => edoc_t('booked_appts'),
+        'doctors.php' => edoc_t('nav_staff'),
         'patient.php' => edoc_t('users'),
+        'schedule.php' => edoc_t('nav_ops'),
         'ai-features.php' => edoc_t('ai_features'),
     );
 }
@@ -101,9 +99,8 @@ function edoc_app_start($title, $role, $username, $useremail, $active)
     echo '<a href="' . edoc_h(edoc_lang_toggle_url()) . '">' . edoc_h(edoc_t('lang_switch')) . '</a>';
     echo '<a href="' . $p . 'logout.php">' . edoc_h(edoc_t('nav_logout')) . '</a>';
     echo '</div></aside><main class="edoc-main">';
-    echo '<div class="edoc-notice-bar">' . edoc_h(edoc_t('demo_notice')) . '</div>';
     echo '<div class="edoc-topbar"><h1>' . edoc_h($title) . '</h1>';
-    echo '<span class="edoc-muted">' . edoc_h(edoc_t('today_date')) . ': ' . edoc_h(date('Y-m-d')) . '</span></div>';
+    echo '<span class="edoc-muted">' . edoc_h(edoc_t('today_date')) . ': ' . edoc_h(edoc_format_date(date('Y-m-d'))) . '</span></div>';
 }
 
 function edoc_app_end()
@@ -120,7 +117,9 @@ function edoc_bootstrap($needDb = true)
     }
     require_once __DIR__ . '/i18n.php';
     require_once __DIR__ . '/helpers.php';
+    require_once __DIR__ . '/specialties_i18n.php';
     require_once __DIR__ . '/password.php';
+    date_default_timezone_set('Asia/Damascus');
     edoc_lang();
     if ($needDb) {
         require_once dirname(__DIR__) . '/connection.php';

@@ -6,11 +6,11 @@ $res = $database->query(
      ORDER BY s.scheduledate LIMIT 150'
 );
 edoc_app_start(edoc_t('sessions'), 'a', $username, $useremail, 'schedule.php');
-echo '<p><a class="edoc-btn edoc-btn-primary" href="add-session.php">' . edoc_h(edoc_t('add_session')) . '</a></p>';
-echo edoc_demo_badge('session');
+echo '<p><a class="edoc-btn edoc-btn-primary" href="add-session.php">' . edoc_h(edoc_t('add_session')) . '</a> ';
+echo '<a class="edoc-btn edoc-btn-soft" href="appointment.php">' . edoc_h(edoc_t('booked_appts')) . '</a></p>';
 echo '<table class="edoc-table"><tr><th>' . edoc_h(edoc_t('session_title')) . '</th><th>' . edoc_h(edoc_t('doctor_name')) . '</th><th>' . edoc_h(edoc_t('session_date')) . '</th></tr>';
 while ($row = $res->fetch_assoc()) {
-    echo '<tr><td>' . edoc_h($row['title']) . '</td><td>' . edoc_h($row['docname']) . '</td><td>' . edoc_h($row['scheduledate']) . '</td></tr>';
+    echo '<tr><td>' . edoc_h($row['title']) . '</td><td>' . edoc_h($row['docname']) . '</td><td>' . edoc_h(edoc_format_date($row['scheduledate'])) . '</td></tr>';
 }
 echo '</table>';
 edoc_app_end();

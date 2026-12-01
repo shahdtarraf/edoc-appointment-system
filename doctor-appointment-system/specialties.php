@@ -10,10 +10,10 @@ $rows = array();
 $total = 0;
 
 if (isset($database) && $database instanceof mysqli && empty($database->connect_error)) {
-    if ($q !== '') {
-        $like = '%' . $q . '%';
-        $c = $database->prepare('SELECT COUNT(*) AS c FROM specialties WHERE sname LIKE ?');
-        $c->bind_param('s', $like);
+    $filter = edoc_specialties_search_filter($q);
+    if ($filter['sql'] !== '') {
+        $c = $database->prepare('SELECT COUNT(*) AS c FROM specialties s WHERE ' . $filter['sql']);
+        edoc_stmt_bind($c, $filter['types'], $filter['params']);
         $c->execute();
         $total = (int) $c->get_result()->fetch_assoc()['c'];
         $c->close();
@@ -21,11 +21,12 @@ if (isset($database) && $database instanceof mysqli && empty($database->connect_
             'SELECT s.id, s.sname, COUNT(d.docid) AS docs
              FROM specialties s
              LEFT JOIN doctor d ON d.specialties = s.id
-             WHERE s.sname LIKE ?
+             WHERE ' . $filter['sql'] . '
              GROUP BY s.id, s.sname
              ORDER BY s.id ASC LIMIT ? OFFSET ?'
         );
-        $stmt->bind_param('sii', $like, $per, $offset);
+        $params = array_merge($filter['params'], array($per, $offset));
+        edoc_stmt_bind($stmt, $filter['types'] . 'ii', $params);
         $stmt->execute();
         $res = $stmt->get_result();
     } else {
@@ -65,7 +66,7 @@ foreach ($rows as $row) {
     $href = 'patient/doctors.php?spec=' . (int) $row['id'];
     echo '<a class="edoc-card" href="' . $href . '">';
     echo '<div class="edoc-avatar" style="background:var(--edoc-soft);color:var(--edoc-primary-dark)">' . (int) $row['id'] . '</div>';
-    echo '<h3>' . edoc_h($row['sname']) . '</h3>';
+    echo edoc_specialty_html((int) $row['id'], $row['sname'], 'h3');
     echo '<p class="edoc-muted">' . (int) $row['docs'] . ' ' . edoc_h(edoc_t('doctors_in_spec')) . ' ' . edoc_demo_badge('doctor') . '</p>';
     echo '</a>';
 }

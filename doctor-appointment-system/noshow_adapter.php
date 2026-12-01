@@ -154,3 +154,140 @@ function edoc_noshow_derive_features($database, $appoid)
         'appoid' => $appoid,
     );
 }
+
+function edoc_noshow_band_key($status, $band)
+{
+    $status = strtolower(trim((string) $status));
+    $band = strtolower(trim((string) $band));
+    if ($status === '' || $status === 'pending') {
+        return 'pending';
+    }
+    if ($status !== 'scored') {
+        return 'failed';
+    }
+    if ($band === 'high') {
+        return 'high';
+    }
+    if ($band === 'medium') {
+        return 'medium';
+    }
+    if ($band === 'low') {
+        return 'low';
+    }
+    return 'scored';
+}
+
+function edoc_noshow_band_label($status, $band)
+{
+    $key = edoc_noshow_band_key($status, $band);
+    $map = array(
+        'pending' => 'f03_pending',
+        'failed' => 'f03_failed',
+        'high' => 'f03_high',
+        'medium' => 'f03_medium',
+        'low' => 'f03_low',
+        'scored' => 'f03_scored',
+    );
+    $tkey = isset($map[$key]) ? $map[$key] : 'f03_pending';
+    return function_exists('edoc_t') ? edoc_t($tkey) : $tkey;
+}
+
+function edoc_noshow_write_shadow($database, $appoid, $payload, $derived)
+{
+    $appoid = (int) $appoid;
+    if (!($database instanceof mysqli) || $appoid < 1) {
+        return false;
+    }
+    $status = isset($payload['status']) ? substr((string) $payload['status'], 0, 32) : 'not_scored';
+    $reason = isset($payload['reason']) ? (string) $payload['reason'] : '';
+    if (isset($payload['missing']) && is_array($payload['missing']) && $status !== 'scored') {
+        $reason = 'missing:' . implode(',', $payload['missing']);
+    }
+    if ($status === 'scored' && isset($payload['null_inputs']) && is_array($payload['null_inputs']) && $payload['null_inputs']) {
+        $reason = 'null_inputs:' . implode(',', $payload['null_inputs']) . ' (training imputer; not PHP defaults)';
+    }
+    $raw = (isset($payload['raw_score']) && is_numeric($payload['raw_score'])) ? (string) $payload['raw_score'] : '';
+    $cal = (isset($payload['calibrated_score']) && is_numeric($payload['calibrated_score'])) ? (string) $payload['calibrated_score'] : '';
+    $band = isset($payload['risk_band']) ? (string) $payload['risk_band'] : '';
+    $action = isset($payload['recommended_admin_action']) ? (string) $payload['recommended_admin_action'] : '';
+    $ver = isset($payload['model_version']) ? (string) $payload['model_version'] : '';
+    $ood = isset($payload['ood_warnings']) ? json_encode($payload['ood_warnings']) : '';
+    $scoredAt = date('Y-m-d H:i:s');
+    $ins = $database->prepare(
+        'INSERT INTO ai_noshow_shadow (appoid, status, skip_reason, raw_score, calibrated_score, risk_band, recommended_admin_action, model_version, ood_warnings, scored_at)
+         VALUES (?, ?, ?, NULLIF(?, \'\'), NULLIF(?, \'\'), NULLIF(?, \'\'), NULLIF(?, \'\'), NULLIF(?, \'\'), NULLIF(?, \'\'), ?)'
+    );
+    if ($ins === false) {
+        return false;
+    }
+    $ins->bind_param(
+        'isssssssss',
+        $appoid,
+        $status,
+        $reason,
+        $raw,
+        $cal,
+        $band,
+        $action,
+        $ver,
+        $ood,
+        $scoredAt
+    );
+    $ok = $ins->execute();
+    $ins->close();
+    return $ok === true;
+}
+
+function edoc_noshow_score_one($database, $appoid)
+{
+    $derived = edoc_noshow_derive_features($database, (int) $appoid);
+    $payload = array(
+        'status' => 'not_scored',
+        'reason' => 'missing_features',
+        'missing' => $derived['missing'],
+        'shadow' => true,
+    );
+    if ($derived['ok'] === true && function_exists('edoc_noshow_chat_predict')) {
+        $call = edoc_noshow_chat_predict($derived['features'], 'demo-' . (int) $appoid);
+        $payload = isset($call['payload']) && is_array($call['payload']) ? $call['payload'] : $payload;
+        if (empty($payload['null_inputs']) && !empty($derived['missing']) && is_array($derived['missing'])) {
+            $payload['null_inputs'] = $derived['missing'];
+        }
+    }
+    $written = edoc_noshow_write_shadow($database, (int) $appoid, $payload, $derived);
+    $status = isset($payload['status']) ? (string) $payload['status'] : 'not_scored';
+    return array(
+        'written' => $written,
+        'scored' => ($status === 'scored'),
+        'payload' => $payload,
+        'derived' => $derived,
+        'appoid' => (int) $appoid,
+    );
+}
+
+function edoc_noshow_shadow_scan($database, $limit = 25)
+{
+    $limit = (int) $limit;
+    if ($limit < 1) {
+        $limit = 25;
+    }
+    if ($limit > 50) {
+        $limit = 50;
+    }
+    $scored = 0;
+    $failed = 0;
+    $written = 0;
+    $res = $database->query('SELECT appoid FROM appointment ORDER BY appoid DESC LIMIT ' . $limit);
+    while ($res && ($row = $res->fetch_assoc())) {
+        $one = edoc_noshow_score_one($database, (int) $row['appoid']);
+        if (!empty($one['written'])) {
+            $written++;
+        }
+        if (!empty($one['scored'])) {
+            $scored++;
+        } else {
+            $failed++;
+        }
+    }
+    return array('written' => $written, 'scored' => $scored, 'failed' => $failed);
+}
