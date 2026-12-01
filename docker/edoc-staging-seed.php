@@ -85,6 +85,38 @@ $doctors = array(
     array('email' => 'doctor.derm@edoc-demo.example', 'name' => 'Demo Dermatology', 'spec' => 13, 'tel' => '0000000003'),
 );
 
+$hash = edoc_store_password($plain);
+if ($hash === false) {
+    fwrite(STDERR, "Could not hash the password.\n");
+    exit(1);
+}
+
+function edoc_seed_sync_demo_passwords(mysqli $db, $hash, $adminEmail, $patientEmail, array $doctors)
+{
+    $admin = $db->prepare('UPDATE admin SET apassword = ? WHERE aemail = ?');
+    $patient = $db->prepare('UPDATE patient SET ppassword = ? WHERE pemail = ?');
+    $doctor = $db->prepare('UPDATE doctor SET docpassword = ? WHERE docemail = ?');
+    if ($admin === false || $patient === false || $doctor === false) {
+        fwrite(STDERR, "Password update prepare failed.\n");
+        return false;
+    }
+    $admin->bind_param('ss', $hash, $adminEmail);
+    $patient->bind_param('ss', $hash, $patientEmail);
+    if (!$admin->execute() || !$patient->execute()) {
+        fwrite(STDERR, "Password update failed.\n");
+        return false;
+    }
+    foreach ($doctors as $doc) {
+        $doctor->bind_param('ss', $hash, $doc['email']);
+        if (!$doctor->execute()) {
+            fwrite(STDERR, "Password update failed.\n");
+            return false;
+        }
+    }
+    fwrite(STDOUT, "Demo account password hashes aligned with STAGING_DEMO_PASSWORD.\n");
+    return true;
+}
+
 $needAccounts = !edoc_seed_email_exists($database, $adminEmail)
     || !edoc_seed_email_exists($database, $patientEmail);
 foreach ($doctors as $doc) {
@@ -94,14 +126,11 @@ foreach ($doctors as $doc) {
     }
 }
 if (!$needAccounts) {
-    fwrite(STDOUT, "Demo accounts already exist; seed not repeated.\n");
+    fwrite(STDOUT, "Demo accounts already exist; not re-inserting rows.\n");
+    if (!edoc_seed_sync_demo_passwords($database, $hash, $adminEmail, $patientEmail, $doctors)) {
+        exit(1);
+    }
     exit(0);
-}
-
-$hash = edoc_store_password($plain);
-if ($hash === false) {
-    fwrite(STDERR, "Could not hash the password.\n");
-    exit(1);
 }
 
 $database->begin_transaction();
@@ -247,5 +276,8 @@ if (!$haveAppt || (int) $haveAppt['n'] === 0) {
 }
 
 $database->commit();
+if (!edoc_seed_sync_demo_passwords($database, $hash, $adminEmail, $patientEmail, $doctors)) {
+    exit(1);
+}
 fwrite(STDOUT, "Synthetic staging seed completed. Demo emails are the @edoc-demo.example accounts; password is only in Render env.\n");
 exit(0);
